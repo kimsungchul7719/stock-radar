@@ -2506,7 +2506,8 @@ if(!store.get("holdSeed2",false)){const t=Date.now(),keepS=new Set(MY_HOLD.map(x
 const holdOpt=store.get("holdAlert",true);
 const holdOf=s=>hold.find(h=>h.s===s&&h.sell==null);
 const flowBtn=s=>isKR(s)?`<button class="rkflow" data-flow="${s}" title="최근 10일 투자자별 순매매" aria-label="${esc(nameOf(s))} 수급 보기">수급</button>`:"";
-const wName=(s,d)=>nameCell(s,d).replace("</div>",holdBtn(s)+flowBtn(s)+"</div>");
+// 보유중인 종목은 이름을 빨강으로 (보유종목에서 지우면 renderWatch가 다시 그려 검정으로 돌아옴)
+const wName=(s,d)=>nameCell(s,d).replace('<div class="nm">',holdOf(s)?'<div class="nm" style="color:#dc2626">':'<div class="nm">').replace("</div>",holdBtn(s)+flowBtn(s)+"</div>");
 const holdBtn=s=>holdOf(s)?`<button class="whold" disabled title="이미 보유종목에 있습니다">보유중</button>`:`<button class="whold" data-hold="${s}" title="보유종목으로 옮기기" aria-label="${esc(nameOf(s))} 보유종목 이동">보유종목 이동</button>`;
 function moveToHold(s){if(holdOf(s)){toast(`${nameOf(s)}은(는) 이미 보유종목에 있습니다.`);return;}
   const d=wdata[s],p=d&&!d.error?roundP(d.price,s):null;
@@ -2620,6 +2621,8 @@ const sgnP=(v,s)=>v==null||!isFinite(v)?"-":(v>0?"+":v<0?"−":"")+fmtP(Math.abs
 // 차트 분석 자료를 못 받았을 때도 마지막 정규장 종가로 현재가·손익을 보여줌
 const nxOnly=s=>{const q=isKR(s)&&(NX||{})[codeOf(s)];return q&&q.price?nxtPrevOv({price:q.price,chg:q.chgPct/100,nx:q}):null;};
 function renderHold(){const tb=document.getElementById("holdBody");if(!tb)return;renderHoldMkt();trackPeak();
+  // 보유종목이 바뀌면 순위표의 보유 표시·빨간 이름도 바로 맞춤
+  try{RANKS.forEach(R=>R.render());renderC1();}catch{}
   if(!hold.length){tb.innerHTML=`<tr><td colspan="9" class="empty">아직 보유종목이 없습니다. 관심종목 알림 화면에서 종목 이름 옆 "보유종목 이동"을 누르세요.</td></tr>`;document.getElementById("holdSum").textContent="";return;}
   const f=document.activeElement;if(f&&f.matches&&f.matches("#holdBody input")){f.addEventListener("blur",()=>setTimeout(renderHold,0),{once:true});return;}
   const sum={};const acc=(s,k,v)=>{if(v==null||!isFinite(v))return;const c=isKR(s)?"KR":"US";(sum[c]=sum[c]||{cost:0,val:0,real:0,cnt:0})[k]+=v;};
