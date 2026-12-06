@@ -5,8 +5,11 @@
 - 국내 시가총액 상위·투자자별(외국인/기관/개인) 순매매: 네이버 증권 모바일 API
 - 미국 거래 상위·급등·급락: Yahoo Finance 스크리너
 """
+import datetime as dt
+import email.utils
 import hashlib
 import hmac
+import html
 import json
 import secrets
 import socket
@@ -15,6 +18,7 @@ import re
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -52,6 +56,67 @@ def get_json(url, referer=None):
         return json.loads(r.read())
 
 
+# ───────── 마지막으로 받은 정상 값 (외부 서버 연결이 끊기거나 이 서버를 다시 켜도 유지) ─────────
+_KEEP_FILE = os.path.join(ROOT, "last_good.json")
+_keep_lock = threading.Lock()
+try:
+    with open(_KEEP_FILE, encoding="utf-8") as _f:
+        _keep = json.load(_f)
+except (OSError, ValueError):
+    _keep = {}
+
+
+def keep(key, val):
+    with _keep_lock:
+        _keep[key] = val
+        tmp = _KEEP_FILE + ".tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(_keep, f, ensure_ascii=False)
+            os.replace(tmp, _KEEP_FILE)
+        except OSError:
+            pass
+    return val
+
+
+def get_yahoo(path):
+    """야후 차트 API. 한쪽 주소가 끊기면 다른 주소로 한 번 더"""
+    try:
+        return get_json("https://query1.finance.yahoo.com" + path)
+    except urllib.error.HTTPError:
+        raise
+    except Exception:  # noqa: BLE001
+        return get_json("https://query2.finance.yahoo.com" + path)
+
+
+def _nq_live():
+    """나스닥 선물(NQ=F) 실시간: 현재가·전일 정산가 대비·오늘 5분봉 흐름"""
+    raw = get_yahoo("/v8/finance/chart/NQ%3DF?range=1d&interval=5m")["chart"]["result"][0]
+    m = raw["meta"]
+    q = (raw.get("indicators", {}).get("quote") or [{}])[0]
+    pts = [round(c, 2) for c in (q.get("close") or []) if c]
+    price, prev = m.get("regularMarketPrice"), m.get("chartPreviousClose") or m.get("previousClose")
+    if not price or not prev:
+        return None
+    return {"price": price, "prev": prev, "chg": price / prev - 1, "time": m.get("regularMarketTime"),
+            "pts": pts[-80:], "fetchedAt": int(time.time())}
+
+
+def nq_live():
+    d = cached(("nq_live",), 20, _nq_live)
+    if d:
+        if d["fetchedAt"] - (_keep.get("nq_live") or {}).get("fetchedAt", 0) > 300:
+            keep("nq_live", d)
+        return d
+    old = _keep.get("nq_live")
+    return {**old, "stale": True} if old else {"error": "나스닥 선물 시세를 불러오지 못했습니다"}
+
+
+def get_text(url, timeout=15):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
 def num(s):
     """'+1,234' / '-5,678' / '46.35%' → float"""
     if s is None:
@@ -63,12 +128,12 @@ def num(s):
 # ───────── Yahoo 일봉 ─────────
 def _fetch_chart(symbol, rng, interval="1d"):
     url = (
-        "https://query1.finance.yahoo.com/v8/finance/chart/"
+        "/v8/finance/chart/"
         + urllib.parse.quote(symbol)
         + f"?range={rng}&interval={interval}&includePrePost=false&events=div"
     )
     try:
-        raw = get_json(url)
+        raw = get_yahoo(url)
     except Exception as e:  # noqa: BLE001
         return {"symbol": symbol, "error": f"데이터를 가져오지 못했습니다 ({e.__class__.__name__})"}
     res = (raw.get("chart") or {}).get("result")
@@ -136,6 +201,356 @@ def kr_universe():
     return cached(("kr_universe",), 600, _kr_universe)
 
 
+def _kr_market_rows():
+    """코스피·코스닥 전 종목 시세 (ETF 등 제외) — 거래대금·거래량 순위용"""
+    def page(market, p):
+        try:
+            d = get_json(f"https://m.stock.naver.com/api/stocks/marketValue/{market}?page={p}&pageSize=100",
+                         "https://m.stock.naver.com/")
+        except Exception:  # noqa: BLE001
+            return market, 0, []
+        return market, d.get("totalCount") or 0, [s for s in d.get("stocks", []) if s.get("stockEndType") == "stock"]
+    firsts = list(_pool.map(lambda m: page(m, 1), ("KOSPI", "KOSDAQ")))
+    jobs = [(m, p) for m, total, _ in firsts for p in range(2, min(30, (total + 99) // 100) + 1)]
+    results = firsts + list(_pool.map(lambda a: page(*a), jobs))
+    out, seen = [], set()
+    for market, _, rows in results:
+        for s in rows:
+            code = s.get("itemCode")
+            if not code or code in seen:
+                continue
+            seen.add(code)
+            out.append({
+                "code": code, "name": s.get("stockName"), "market": market,
+                "symbol": code + (".KS" if market == "KOSPI" else ".KQ"),
+                "price": num(s.get("closePrice")), "chgPct": num(s.get("fluctuationsRatio")),
+                "chgAmt": abs(num(s.get("compareToPreviousClosePrice"))) * (-1 if num(s.get("fluctuationsRatio")) < 0 else 1),
+                "mcap": num(s.get("marketValue")),  # 억원
+                "tradeValue": num(s.get("accumulatedTradingValue")),  # 백만원
+                "volume": num(s.get("accumulatedTradingVolume")),
+            })
+    return {"rows": out, "fetchedAt": int(time.time())} if out else None
+
+
+def _kr_rank(key, market="all", n=100):
+    d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    if not d:
+        return {"error": "순위를 불러오지 못했습니다"}
+    pool = [r for r in d["rows"] if market not in ("KOSPI", "KOSDAQ") or r["market"] == market]
+    if key == "chgPct":  # 등락률 순위: 거래가 없는(거래정지 등) 종목 제외
+        pool = [r for r in pool if r["volume"] > 0 and r["price"] > 0]
+    rows = sorted(pool, key=lambda r: r[key], reverse=True)[:n]
+    ind = kr_ind_map()
+    rows = _with_streak([{**r, "ind": ind.get(r["code"])} for r in rows])
+    return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"]}
+
+
+# 종목코드 → 업종 이름 (네이버 업종 구성 종목). 하루 한 번 뒤에서 새로 만들고, 그동안은 지난 값 사용
+_ind_busy = threading.Event()
+
+
+def _build_ind_map():
+    try:
+        groups = kr_industry()["rows"]
+
+        def members(g):
+            codes = []
+            for page in range(1, 6):
+                try:
+                    d = get_json(f"https://m.stock.naver.com/api/stocks/industry/{g['no']}?page={page}&pageSize=100",
+                                 "https://m.stock.naver.com/")
+                except Exception:  # noqa: BLE001
+                    break
+                codes += [x["itemCode"] for x in d.get("stocks", []) if x.get("itemCode")]
+                if page * 100 >= (d.get("totalCount") or 0):
+                    break
+            return codes
+        m = {}
+        for g, codes in zip(groups, _pool.map(members, groups)):
+            for c in codes:
+                m.setdefault(c, IND_ALIAS.get(g["name"], g["name"]))
+        if len(m) > 500:
+            with _lock:
+                _cache[("kr_ind_map",)] = (time.time(), m)
+            keep("ind_map", m)
+    finally:
+        _ind_busy.clear()
+
+
+def kr_ind_map():
+    with _lock:
+        hit = _cache.get(("kr_ind_map",))
+    if hit and time.time() - hit[0] < 86400:
+        return hit[1]
+    if not _ind_busy.is_set():
+        _ind_busy.set()
+        threading.Thread(target=_build_ind_map, daemon=True).start()
+    return (hit and hit[1]) or _keep.get("ind_map") or {}
+
+
+def kr_live(codes):
+    """종목코드 목록 → 실시간(1분 캐시) 현재가·등락률"""
+    d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    if not d:
+        return {"error": "실시간 시세를 불러오지 못했습니다"}
+    want = set(codes)
+    rows = {r["code"]: {"price": r["price"], "chgPct": r["chgPct"], "volume": r["volume"], "mcap": r["mcap"]} for r in d["rows"] if r["code"] in want}
+    n = dt.datetime.now(KST)
+    if not (n.weekday() < 5 and 540 <= n.hour * 60 + n.minute < 960) and rows:  # 장이 끝났으면 정규장 종가로
+        q = kr_quote(sorted(rows))["rows"]
+        for c, r in rows.items():
+            if q.get(c, {}).get("price"):
+                r.update(price=q[c]["price"], chgPct=q[c]["chgPct"])
+    return {"rows": rows, "fetchedAt": d["fetchedAt"]}
+
+
+# ───────── 소부장(소재·부품·장비) 종목 풀 ─────────
+SOBUJANG = {  # 그룹 → [(세부 이름, 네이버 테마 번호)]
+    "반도체": [("장비", 12), ("재료·부품", 14), ("기판", 608)],
+    "전기차": [("배터리 소재·부품", 446), ("배터리 장비", 445), ("전기차 부품", 227)],
+    "로봇": [("산업·협동로봇", 505), ("휴머노이드", 587)],
+}
+SOBUJANG_EXCLUDE = [159]  # 자동차 대표주(완성차)는 소부장이 아니므로 제외
+# 테마에는 들어 있지만 소재·부품·장비 기업이 아닌 종목 (완제품·대기업·지주·IT서비스)
+SOBUJANG_SKIP = {
+    "로봇": {"005930", "066570", "086280", "079550", "000150", "307950", "022100", "030530", "286940"},
+}
+
+
+# ───────── 실적·악재 점검 (추천 TOP에서 빼기 위한 기준) ─────────
+def _fin_rows(code, period):
+    """네이버 재무 요약 → {항목: [실적 값들(과거→최근, 추정치 제외)]}"""
+    j = get_json(f"https://m.stock.naver.com/api/stock/{code}/finance/{period}", "https://m.stock.naver.com/")
+    fi = (j or {}).get("financeInfo") or {}
+    keys = [t["key"] for t in fi.get("trTitleList", []) if t.get("isConsensus") != "Y"]
+    out = {}
+    for r in fi.get("rowList", []):
+        vals = []
+        for k in keys:
+            v = str((r.get("columns", {}).get(k) or {}).get("value") or "-").replace(",", "")
+            try:
+                vals.append(float(v))
+            except ValueError:
+                vals.append(None)
+        out[r.get("title")] = vals
+    return out
+
+
+def _screen(code):
+    bad = []  # 빼야 할 이유
+    try:
+        b = get_json(f"https://m.stock.naver.com/api/stock/{code}/basic", "https://m.stock.naver.com/") or {}
+        if b.get("isManagement"):
+            bad.append("관리종목")
+        if (b.get("tradeStopType") or {}).get("name") == "HALTED" or b.get("tradableStatus") == "halt":
+            bad.append("거래정지")
+    except Exception:  # noqa: BLE001
+        pass
+    op4 = last_op = None
+    try:
+        q = _fin_rows(code, "quarter")
+        ops = [v for v in q.get("영업이익", []) if v is not None]
+        sales = [v for v in q.get("매출액", []) if v is not None]
+        if ops:
+            last_op = ops[-1]
+            op4 = sum(ops[-4:])
+            turnaround = len(ops) >= 2 and ops[-1] > 0 and ops[-2] > 0  # 최근 2분기 연속 흑자면 흑자 전환으로 봄
+            if op4 < 0 and not turnaround:
+                bad.append(f"최근 4분기 영업적자 {op4:,.0f}억")
+            elif len(ops) >= 2 and ops[-1] < 0 and ops[-2] < 0:
+                bad.append("2분기 연속 영업적자")
+            if len(sales) >= 5 and sales[-5] > 0 and sales[-1] < sales[-5] * 0.6:
+                bad.append(f"매출 급감 (전년 동기 대비 {sales[-1] / sales[-5] * 100 - 100:.0f}%)")
+        res = [v for v in q.get("유보율", []) if v is not None]
+        if res and res[-1] < 0:
+            bad.append("자본잠식")
+        debt = [v for v in q.get("부채비율", []) if v is not None]
+        if debt and debt[-1] > 400 and (op4 is None or op4 <= 0):
+            bad.append(f"부채비율 {debt[-1]:,.0f}%")
+    except Exception:  # noqa: BLE001
+        pass
+    return {"code": code, "ok": not bad, "bad": bad, "op4": op4, "lastOp": last_op}
+
+
+def kr_screen(codes):
+    rows = list(_pool.map(lambda c: cached(("kr_screen", c), 6 * 3600, lambda: _screen(c)), codes))
+    return {"rows": {r["code"]: r for r in rows if r}}
+
+
+# ───────── 섹터별 실시간 추천 종목 풀 ─────────
+SECTORS = {  # 그룹 → [(세부 이름, 네이버 종류, 번호)]  종류: theme=테마, industry=업종
+    "반도체": [("대표주", "theme", 155), ("HBM", "theme", 536), ("시스템반도체", "theme", 307),
+            ("장비", "theme", 12), ("재료·부품", "theme", 14)],
+    "로봇": [("산업·협동로봇", "theme", 505), ("휴머노이드", "theme", 587), ("지능형로봇·AI", "theme", 99)],
+    "방산": [("방위산업", "theme", 144), ("우주항공", "theme", 200), ("항공기부품", "theme", 379)],
+    "조선": [("조선", "industry", 291), ("조선기자재", "theme", 94)],
+    "전력": [("전력설비", "theme", 123), ("스마트그리드", "theme", 229), ("ESS", "theme", 329)],
+    "전기": [("전기장비", "industry", 306), ("전기제품", "industry", 283), ("전선", "theme", 178),
+           ("전력반도체", "theme", 533)],
+    "2차전지": [("2차전지", "theme", 64), ("소재·부품", "theme", 446), ("장비", "theme", 445),
+             ("전고체", "theme", 472)],
+}
+
+
+def kr_sector(group="반도체"):
+    items = SECTORS.get(group)
+    if not items:
+        return {"error": "없는 분류입니다"}
+    return cached(("kr_sector", group), 1800, lambda: _group_pool(group, items, set()))
+
+
+def _sobujang(group, n=100):
+    """소부장 그룹의 테마 구성 종목을 합쳐 시가총액 상위 n종목 (cats = 세부 분류)"""
+    themes = SOBUJANG.get(group)
+    if not themes:
+        return {"error": "없는 분류입니다"}
+    skip = {m["code"] for no in SOBUJANG_EXCLUDE for m in _group_members("theme", no, 300)}
+    skip |= set(SOBUJANG_SKIP.get(group, ()))
+    return _group_pool(group, [(t[0], "theme", t[1]) for t in themes], skip, n)
+
+
+def _group_pool(group, items, skip, n=100):
+    """[(세부 이름, 종류, 번호)] 구성 종목을 합쳐 시가총액 상위 n종목 (cats = 세부 분류)"""
+    lists = list(_pool.map(lambda t: (t[0], _group_members(t[1], t[2], 300)), items))
+    cats = {}
+    for cat, members in lists:
+        for m in members:
+            if m["code"] in skip:
+                continue
+            cats.setdefault(m["code"], [])
+            if cat not in cats[m["code"]]:
+                cats[m["code"]].append(cat)
+    d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    if not d or not cats:
+        return {"error": "종목을 불러오지 못했습니다"}
+    rows = [{**{k: r[k] for k in ("code", "name", "market", "symbol", "mcap")}, "cats": cats[r["code"]]}
+            for r in d["rows"] if r["code"] in cats]
+    rows.sort(key=lambda r: r["mcap"], reverse=True)
+    return {"group": group, "subs": [t[0] for t in items], "rows": rows[:n], "total": len(rows), "fetchedAt": int(time.time())}
+
+
+def kr_sobujang(group="반도체"):
+    return cached(("kr_sobujang", group), 1800, lambda: _sobujang(group))
+
+
+def kr_trade_top(market="all"):
+    return _kr_rank("tradeValue", market)
+
+
+def kr_volume_top(market="all"):
+    return _kr_rank("volume", market)
+
+
+# ───────── 순위표: 연속 상승·하락 일수 (일별 종가 비교) ─────────
+_streak_wait = set()
+_streak_lock = threading.Lock()
+
+
+def _fill_flows(codes):
+    try:
+        list(_pool.map(kr_flow, codes))
+    finally:
+        with _streak_lock:
+            _streak_wait.difference_update(codes)
+
+
+def _streak(code, chg_pct):
+    """+n = n일 연속 상승, -n = n일 연속 하락 (오늘 포함). 일별 자료가 아직 없으면 None — 뒤에서 받아 둠"""
+    with _lock:
+        hit = _cache.get(("kr_flow", code))
+    if not hit or time.time() - hit[0] > 1800:
+        with _streak_lock:
+            if code not in _streak_wait:
+                _streak_wait.add(code)
+                _streak_pending.append(code)
+        if not hit:
+            return None
+    flow = hit[1] or []
+    closes = [r["close"] for r in flow if r.get("close")]
+    now = dt.datetime.now(KST)
+    today = now.strftime("%Y%m%d")
+    signs = []
+    if flow and flow[0].get("date") != today and now.weekday() < 5 and now.hour * 60 + now.minute >= 540:
+        signs.append(1 if chg_pct > 0 else -1 if chg_pct < 0 else 0)  # 오늘 장중: 오늘 등락 먼저
+    signs += [1 if a > b else -1 if a < b else 0 for a, b in zip(closes, closes[1:])]
+    if not signs or not signs[0]:
+        return 0
+    n = 0
+    for x in signs:
+        if x != signs[0]:
+            break
+        n += 1
+    return n * signs[0]
+
+
+_streak_pending = []
+
+
+def _with_streak(rows):
+    out = [{**r, "streak": _streak(r["code"], r["chgPct"])} for r in rows]
+    with _streak_lock:
+        todo, _streak_pending[:] = list(_streak_pending), []
+    if todo:
+        threading.Thread(target=_fill_flows, args=(todo,), daemon=True).start()
+    return out
+
+
+# ───────── 순간 급등 감지: 1분마다 받은 전 종목 시세를 몇 분 전과 비교 ─────────
+_spk_snaps = []  # [(받은 시각, {코드: 가격})] 최근 것만
+_spk_lock = threading.Lock()
+SPK_JUMP = 3.0      # 2분 사이 이만큼(%) 넘게 오르면 (관심종목 기준; 일반 종목 4%는 화면에서 거름)
+SPK_MIN_TV = 1000   # 오늘 거래대금 10억(백만원 단위) 이상만 — 거래 없는 종목의 튐 제외
+
+
+def kr_spikes():
+    now = dt.datetime.now(KST)
+    mins = now.hour * 60 + now.minute
+    if now.weekday() >= 5 or not (540 <= mins < 920):  # 정규장 9:00~15:20만
+        return {"rows": [], "open": False, "fetchedAt": int(time.time())}
+    d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    if not d:
+        return {"error": "시세를 불러오지 못했습니다"}
+    cur = {r["code"]: r["price"] for r in d["rows"] if r["price"]}
+    with _spk_lock:
+        if not _spk_snaps or _spk_snaps[-1][0] != d["fetchedAt"]:
+            _spk_snaps.append((d["fetchedAt"], cur))
+            del _spk_snaps[:-5]
+        base = [x for x in _spk_snaps if 50 <= d["fetchedAt"] - x[0] <= 150]  # 1~2분 전 시세
+    if not base:
+        return {"rows": [], "open": True, "warming": True, "fetchedAt": d["fetchedAt"]}
+    ind = kr_ind_map()
+    out = []
+    for r in d["rows"]:
+        if r["tradeValue"] < SPK_MIN_TV or not r["price"]:
+            continue
+        lows = [b[1].get(r["code"]) for b in base if b[1].get(r["code"])]
+        if not lows:
+            continue
+        lo = min(lows)
+        jump = (r["price"] / lo - 1) * 100
+        if jump >= SPK_JUMP:
+            mins_ago = round((d["fetchedAt"] - base[[b[1].get(r["code"]) for b in base].index(lo)][0]) / 60)
+            out.append({**r, "jump": round(jump, 2), "from": lo, "mins": max(1, mins_ago), "ind": ind.get(r["code"])})
+    out.sort(key=lambda r: r["jump"], reverse=True)
+    return {"rows": out[:40], "open": True, "fetchedAt": d["fetchedAt"]}
+
+
+def kr_chg_top(market="all"):
+    return _kr_rank("chgPct", market)
+
+
+def kr_watch_rank(codes, market="all"):
+    """관심종목만 골라 등락률 순서로"""
+    d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    if not d:
+        return {"error": "순위를 불러오지 못했습니다"}
+    want = set(codes)
+    pool = [r for r in d["rows"] if r["code"] in want and (market not in ("KOSPI", "KOSDAQ") or r["market"] == market)]
+    ind = kr_ind_map()
+    rows = _with_streak(sorted(({**r, "ind": ind.get(r["code"])} for r in pool), key=lambda r: r["chgPct"], reverse=True))
+    return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"]}
+
+
 def _kr_flow(code):
     try:
         rows = get_json(f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize=20", "https://m.stock.naver.com/")
@@ -168,6 +583,9 @@ def summarize_flow(code, flow):
     f5 = sum(eok(r["frgn"], r["close"]) for r in flow[:5])
     o5 = sum(eok(r["organ"], r["close"]) for r in flow[:5])
     f20 = sum(eok(r["frgn"], r["close"]) for r in flow[:20])
+    o20 = sum(eok(r["organ"], r["close"]) for r in flow[:20])
+    i5 = sum(eok(r["indiv"], r["close"]) for r in flow[:5])
+    i20 = sum(eok(r["indiv"], r["close"]) for r in flow[:20])
     streak = 0
     sign = 1 if d0["frgn"] > 0 else -1 if d0["frgn"] < 0 else 0
     if sign:
@@ -183,9 +601,13 @@ def summarize_flow(code, flow):
         "frgnAmt": eok(d0["frgn"], d0["close"]),
         "organQty": d0["organ"],
         "organAmt": eok(d0["organ"], d0["close"]),
+        "indivQty": d0["indiv"],
         "indivAmt": eok(d0["indiv"], d0["close"]),
+        "indiv5": i5,
+        "indiv20": i20,
         "frgn5": f5,
         "organ5": o5,
+        "organ20": o20,
         "frgn20": f20,
         "streak": streak * sign,
         "hold": d0["hold"],
@@ -216,6 +638,345 @@ def kr_foreign_rank():
     return cached(("kr_rank",), 600, _kr_foreign_rank)
 
 
+# ───────── 국내 현재가: 정규장(9:00~15:30) 중엔 네이버 실시간, 장이 끝나면 정규장 종가 ─────────
+# 네이버 closePrice 는 장 마감 뒤 넥스트레이드(NXT) 가격으로 바뀌므로, 종가는 야후의 KRX 일봉을 씀 (거래소 기준가와 일치 확인)
+KST = dt.timezone(dt.timedelta(hours=9))
+
+
+def kr_settling():
+    """15:30~16:00: 야후는 20분쯤 늦어 아직 당일 종가가 없을 수 있음. 이때 네이버 값은 아직 정규장 종가"""
+    n = dt.datetime.now(KST)
+    return n.weekday() < 5 and 930 <= n.hour * 60 + n.minute < 960
+
+
+def _krx_close(sym):
+    raw = get_yahoo("/v8/finance/chart/" + urllib.parse.quote(sym) + "?range=5d&interval=1d")["chart"]["result"][0]
+    rows = [(t, c) for t, c in zip(raw.get("timestamp") or [], raw["indicators"]["quote"][0].get("close") or []) if c]
+    if len(rows) < 2:
+        return None
+    day = dt.datetime.fromtimestamp(rows[-1][0], KST).strftime("%Y-%m-%d")
+    return {"price": rows[-1][1], "prev": rows[-2][1], "time": day + "T15:30:00+09:00"}
+
+
+def krx_close(sym):
+    """{price, prev, time} — 실패하면 마지막으로 받은 종가"""
+    def load():
+        try:
+            return _krx_close(sym)
+        except Exception:  # noqa: BLE001
+            return None
+    return cached(("krx_close", sym), 600, load)
+
+
+def krx_closes(syms):
+    syms = list(syms)
+    got = {a: b for a, b in zip(syms, _pool.map(krx_close, syms)) if b}
+    old = _keep.get("krx_close") or {}
+    if any(old.get(k) != v for k, v in got.items()):
+        old = keep("krx_close", {**old, **got})
+    return {k: got.get(k) or old.get(k) for k in syms}
+
+
+# 넥스트레이드 저녁장(15:30~20:00) 종가 기록 — 다음 날 아침 08:00~09:00 보유종목 현재가로 씀.
+# 아침장이 열리면 네이버가 전날 저녁장 값을 더 주지 않으므로, 볼 때마다 last_good.json 에 남겨 둠
+_nxc_lock = threading.Lock()
+
+
+def _note_nxt_close(pairs):
+    """pairs: [(code, overMarketPriceInfo)] — 저녁장(AFTER_MARKET) 값만 기록"""
+    old = _keep.get("nxt_close") or {}
+    new = dict(old)
+    for code, o in pairs:
+        if (o or {}).get("tradingSessionType") != "AFTER_MARKET" or not o.get("overPrice"):
+            continue
+        if not num(o.get("accumulatedTradingVolumeRaw")):
+            continue  # NXT 에서 거래가 없었던 종목
+        day = (o.get("localTradedAt") or "")[:10].replace("-", "")
+        if day:
+            new[code] = {"date": day, "price": num(o["overPrice"]), "done": o.get("overMarketStatus") == "CLOSE"}
+    if new != old:
+        with _nxc_lock:
+            keep("nxt_close", new)
+
+
+def kr_morning_window():
+    """NXT 저녁장이 끝난 뒤(평일 20:00)부터 다음 정규장 시작 전(08:59)까지 — 주말 내내 포함.
+    예: 금 20:00 ~ 토·일 ~ 월 08:59 는 금요일 NXT 저녁장 종가, 월 09:00 정규장이 열리면 정규장 시세"""
+    n = dt.datetime.now(KST)
+    m = n.hour * 60 + n.minute
+    return n.weekday() >= 5 or m >= 1200 or m < 540
+
+
+def _kr_quote(codes):
+    out, closed = {}, {}
+    seen_over = []
+    for i in range(0, len(codes), 20):
+        try:
+            d = get_json("https://polling.finance.naver.com/api/realtime/domestic/stock/" + ",".join(codes[i:i + 20]))
+        except Exception:  # noqa: BLE001
+            continue
+        for x in (d or {}).get("datas", []):
+            krx = num(x.get("closePriceRaw") or x.get("closePrice"))
+            diff = num(x.get("compareToPreviousClosePriceRaw") or x.get("compareToPreviousClosePrice"))
+            if (x.get("compareToPreviousPrice") or {}).get("name") in ("FALLING", "LOWER_LIMIT"):
+                diff = -abs(diff)
+            code, st = x.get("itemCode"), x.get("marketStatus")
+            seen_over.append((code, x.get("overMarketPriceInfo")))
+            out[code] = {"price": krx, "prev": krx - diff, "status": st, "time": x.get("localTradedAt")}
+            if st != "OPEN" and not kr_settling():
+                closed[code] = code + (".KQ" if (x.get("stockExchangeType") or {}).get("code") == "KQ" else ".KS")
+    for code in codes:  # 네이버 연결이 끊겨도 마지막 종가는 유지
+        if code not in out:
+            sym = next((k for k in (_keep.get("krx_close") or {}) if k[:6] == code), None)
+            if sym:
+                out[code], closed[code] = {"status": "CLOSE"}, sym
+    cl = krx_closes(closed.values()) if closed else {}
+    for code, sym in closed.items():
+        if cl.get(sym):
+            out[code].update(cl[sym])
+    for q in out.values():
+        q["chgPct"] = (q["price"] / q["prev"] - 1) * 100 if q.get("prev") else 0
+    _note_nxt_close(seen_over)
+    if kr_morning_window():  # 아침: 전날 NXT 저녁장 종가, 등락률은 전날 정규장 종가(기준가) 대비
+        rec = _keep.get("nxt_close") or {}
+        for code, q in out.items():
+            c = rec.get(code)
+            base = q.get("price")  # 장 시작 전이므로 마지막 정규장 종가
+            day = (q.get("time") or "")[:10].replace("-", "")
+            # 마지막 정규장과 같은 날(또는 그 뒤)의 NXT 저녁장 종가만 씀
+            if c and base and q.get("status") != "OPEN" and (not day or c["date"] >= day):
+                q["nxtPrev"] = {"price": c["price"], "base": base, "date": c["date"],
+                                "chgPct": (c["price"] / base - 1) * 100}
+    return {"rows": out, "fetchedAt": int(time.time())}
+
+
+def kr_quote(codes):
+    return cached(("kr_quote", ",".join(codes)), 30, lambda: _kr_quote(codes))
+
+
+# ───────── 넥스트레이드(NXT) 아침장(08:00~08:50) · 저녁장(15:30~20:00) 등락률 — 정규장(KRX) 종가 기준 ─────────
+# 아침장: 전날 정규장 종가 대비 / 저녁장: 오늘 정규장 종가 대비. 정규장 종가는 네이버 KRX 일봉(fchart)
+NXT_EVE_JUMP = 2.0   # 저녁장: 2분 새 ±2% 이상 급변
+_nxt_lock = threading.Lock()
+_nxt_hist = {}       # code → [(시각, 가격)] 저녁장 2분 급변 계산용
+
+
+def _krx_daily(sym):
+    """[(YYYYMMDD, 정규장 종가)] 최근 5일 — 야후 KRX 일봉 (네이버 일봉은 저녁에 종가가 NXT 가격으로 바뀌어 쓰지 않음)"""
+    raw = get_yahoo("/v8/finance/chart/" + urllib.parse.quote(sym) + "?range=5d&interval=1d")["chart"]["result"][0]
+    return [(dt.datetime.fromtimestamp(t, KST).strftime("%Y%m%d"), c)
+            for t, c in zip(raw.get("timestamp") or [], raw["indicators"]["quote"][0].get("close") or []) if c]
+
+
+def krx_daily(sym):
+    today = dt.datetime.now(KST).strftime("%Y%m%d")
+    hit = _cache.get(("krx_daily", sym))
+    # 정규장이 끝났는데 오늘 종가가 아직 안 들어왔으면(야후 약 20분 지연) 1분 뒤 다시 확인
+    ttl = 60 if _nxt_session_now() == "after" and not (hit and hit[1] and hit[1][-1][0] == today) else 1800
+
+    def load():
+        try:
+            return _krx_daily(sym) or None
+        except Exception:  # noqa: BLE001
+            return None
+    return cached(("krx_daily", sym), ttl, load) or (hit[1] if hit else None)
+
+
+def _nxt_session_now():
+    n = dt.datetime.now(KST)
+    m = n.hour * 60 + n.minute
+    if n.weekday() >= 5:
+        return None
+    if 480 <= m < 530:
+        return "pre"
+    if 930 <= m < 1200:
+        return "after"
+    return None
+
+
+def _kr_nxt(codes):
+    """codes 의 NXT 시세. 세션별로 오늘 마지막 값을 last_good.json 에 남겨 장이 끝난 뒤에도 보여줌"""
+    today = dt.datetime.now(KST).strftime("%Y%m%d")
+    raw = {}
+    for i in range(0, len(codes), 20):
+        try:
+            d = get_json("https://polling.finance.naver.com/api/realtime/domestic/stock/" + ",".join(codes[i:i + 20]))
+        except Exception:  # noqa: BLE001
+            continue
+        for x in (d or {}).get("datas", []):
+            o = x.get("overMarketPriceInfo") or {}
+            if o.get("overPrice") and o.get("tradingSessionType") in ("PRE_MARKET", "AFTER_MARKET"):
+                raw[x.get("itemCode")] = (x, o)
+    _note_nxt_close([(c, o) for c, (x, o) in raw.items()])
+    syms = {c: c + (".KQ" if (x.get("stockExchangeType") or {}).get("code") == "KQ" else ".KS") for c, (x, o) in raw.items()}
+    daily = dict(zip(raw, _pool.map(lambda c: krx_daily(syms[c]), list(raw)))) if raw else {}
+    now = time.time()
+    snaps = dict(_keep.get("nxt") or {})
+    changed = False
+    for code, (x, o) in raw.items():
+        ses = "pre" if o["tradingSessionType"] == "PRE_MARKET" else "after"
+        t = o.get("localTradedAt") or ""
+        td = t[:10].replace("-", "")  # 이 NXT 시세의 거래일 (주말엔 지난 금요일)
+        if not td or td > today:
+            continue
+        price = num(o["overPrice"])
+        days = daily.get(code) or []
+        if ses == "pre":
+            prior = [c for a, c in days if a < td]
+            base = prior[-1] if prior else None
+        else:
+            base = next((c for a, c in days if a == td), None)
+        if not base or not price or not num(o.get("accumulatedTradingVolumeRaw")):
+            continue  # NXT 에서 거래가 없었던 종목
+        row = {
+            "code": code, "name": x.get("stockName"),
+            "market": "KOSDAQ" if (x.get("stockExchangeType") or {}).get("code") == "KQ" else "KOSPI",
+            "price": price, "base": base, "chgPct": round((price / base - 1) * 100, 2),
+            "open": num(o.get("openPrice")), "high": num(o.get("highPrice")), "low": num(o.get("lowPrice")),
+            "volume": num(o.get("accumulatedTradingVolumeRaw")), "tradeValue": num(o.get("accumulatedTradingValueRaw")) / 1e6,
+            "status": o.get("overMarketStatus"), "time": t[:19],
+        }
+        if row["open"]:
+            row["openPct"] = round((row["open"] / base - 1) * 100, 2)  # 아침장 시작가 등락률
+        if ses == "after" and o.get("overMarketStatus") == "OPEN":
+            with _nxt_lock:
+                h = [p for p in _nxt_hist.get(code, []) if now - p[0] <= 200] + [(now, price)]
+                _nxt_hist[code] = h
+            old = [p for p in h if 100 <= now - p[0] <= 200]  # 약 2분 전 (1분 40초 ~ 3분 20초)
+            if old:
+                ref = old[-1]
+                row["jump"] = round((price / ref[1] - 1) * 100, 2)
+                row["from"] = ref[1]
+                row["mins"] = max(1, round((now - ref[0]) / 60))
+        if (snaps.get(ses) or {}).get("date", "") < td:
+            snaps[ses] = {"date": td, "rows": {}}  # 새 거래일이면 지난 값을 비움
+        elif snaps[ses]["date"] > td:
+            continue
+        s = snaps[ses]
+        if s["rows"].get(code, {}).get("price") != price or s["rows"].get(code, {}).get("jump") != row.get("jump"):
+            changed = True
+        s["rows"][code] = row
+        s["at"] = int(now)
+    if changed:
+        keep("nxt", snaps)
+    out = {}
+    for ses in ("pre", "after"):
+        s = snaps.get(ses) or {}
+        out[ses] = {"rows": [s["rows"][c] for c in codes if s.get("rows", {}).get(c, {}).get("volume")], "at": s.get("at"), "date": s.get("date")}
+    return {**out, "session": _nxt_session_now(), "jumpPct": NXT_EVE_JUMP, "fetchedAt": int(now)}
+
+
+def kr_nxt(codes):
+    return cached(("kr_nxt", ",".join(codes)), 25, lambda: _kr_nxt(codes))
+
+
+def kr_nxt_universe(extra):
+    """오늘의 순위100(거래대금 상위 100) + 관심·보유종목"""
+    d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    top = [r["code"] for r in sorted((d or {}).get("rows", []), key=lambda r: r["tradeValue"], reverse=True)[:100]]
+    codes = list(dict.fromkeys(top + extra))
+    res = kr_nxt(codes)
+    return {**res, "top": top}
+
+
+# ───────── 장중 수급 맥박: 코스피·코스닥 외국인/기관/개인 순매수(억원) + 코스피200 선물 가격·투자자(계약) ─────────
+def _kr_pulse():
+    out = {"fetchedAt": int(time.time())}
+    for key in ("KOSPI", "KOSDAQ", "FUT"):
+        try:
+            d = get_json(f"https://m.stock.naver.com/api/index/{key}/integration", "https://m.stock.naver.com/") or {}
+        except Exception:  # noqa: BLE001
+            continue
+        t = d.get("dealTrendInfo") or {}
+        row = {"date": t.get("bizdate"), "frgn": num(t.get("foreignValue")), "organ": num(t.get("institutionalValue")),
+               "indiv": num(t.get("personalValue"))}
+        if key != "FUT":
+            p = d.get("programTrendInfo") or {}
+            row["program"] = num(p.get("indexTotalReal"))
+        else:
+            try:
+                b = get_json("https://m.stock.naver.com/api/index/FUT/basic", "https://m.stock.naver.com/") or {}
+                row.update(price=num(b.get("closePrice")), chgPct=num(b.get("fluctuationsRatio")),
+                           status=b.get("marketStatus"))
+                if b.get("compareToPreviousPrice", {}).get("name") in ("FALLING", "LOWER_LIMIT") and row["chgPct"]:
+                    row["chgPct"] = -abs(row["chgPct"])
+            except Exception:  # noqa: BLE001
+                pass
+        out[key] = row
+    return out
+
+
+def kr_pulse():
+    return cached(("kr_pulse",), 50, _kr_pulse)
+
+
+# ───────── 관심종목 투자자별 순매수·순매도 순위 ─────────
+# 오늘 거래대금 상위 300종목(+관심종목) 안에서 외국인·기관·개인 순매수 금액 순위를 매김
+def _kr_frgn_top():
+    """외국인 순매수·순매도 상위 10 — 거래대금 상위 200종목의 최신 일자(장중엔 네이버 잠정치) 외국인 순매매 금액"""
+    d = cached(("kr_market_rows",), 60, _kr_market_rows) or {}
+    uni = sorted(d.get("rows", []), key=lambda r: r.get("tradeValue") or 0, reverse=True)[:200]
+    if not uni:
+        return {"error": "시세를 불러오지 못했습니다"}
+    flows = list(_pool.map(lambda u: cached(("kr_flow_fast", u["code"]), 240, lambda: _kr_flow(u["code"])), uni))
+    rows = []
+    for u, f in zip(uni, flows):
+        if not f:
+            continue
+        d0 = f[0]
+        px = u["price"] or d0["close"]
+        rows.append({"code": u["code"], "name": u["name"], "symbol": u["symbol"], "market": u["market"],
+                     "price": u["price"], "chgPct": u["chgPct"], "date": d0["date"],
+                     "qty": d0["frgn"], "amt": round(d0["frgn"] * px / 1e8, 1)})
+    date = max((r["date"] for r in rows if r["date"]), default=None)
+    rows = [r for r in rows if r["date"] == date]
+    buy = sorted([r for r in rows if r["amt"] > 0], key=lambda r: -r["amt"])[:10]
+    sell = sorted([r for r in rows if r["amt"] < 0], key=lambda r: r["amt"])[:10]
+    return {"date": date, "buy": buy, "sell": sell, "universe": len(rows), "fetchedAt": int(time.time())}
+
+
+def kr_frgn_top():
+    return cached(("kr_frgn_top",), 120, _kr_frgn_top)
+
+
+INV_KEYS = ("frgn", "organ", "indiv")
+
+
+def _inv_rank_table():
+    d = cached(("kr_market_rows",), 60, _kr_market_rows) or {}
+    rows = sorted(d.get("rows", []), key=lambda r: r.get("tradeValue") or 0, reverse=True)[:300]
+    return {r["code"]: r for r in rows}
+
+
+def _inv_amounts(codes):
+    flows = dict(zip(codes, _pool.map(kr_flow, codes)))
+    out = {}
+    for c, f in flows.items():
+        if f:
+            d0 = f[0]
+            out[c] = {"date": d0["date"], **{k: d0[k] * d0["close"] / 1e8 for k in INV_KEYS}}
+    return out
+
+
+def kr_inv_rank(codes):
+    uni = cached(("inv_rank_uni",), 300, _inv_rank_table)
+    allc = list(dict.fromkeys(list(uni) + list(codes)))
+    amts = _inv_amounts(allc)
+    date = max((a["date"] for a in amts.values()), default=None)
+    amts = {c: a for c, a in amts.items() if a["date"] == date}
+    pool = [c for c in amts if c in uni or c in codes]
+    res = {}
+    for k in INV_KEYS:
+        buy = sorted([c for c in pool if amts[c][k] > 0], key=lambda c: -amts[c][k])
+        sell = sorted([c for c in pool if amts[c][k] < 0], key=lambda c: amts[c][k])
+        br = {c: i + 1 for i, c in enumerate(buy)}
+        sr = {c: i + 1 for i, c in enumerate(sell)}
+        for c in codes:
+            if c in amts:
+                res.setdefault(c, {})[k] = {"amt": round(amts[c][k], 1), "buyRank": br.get(c), "sellRank": sr.get(c)}
+    return {"date": date, "universe": len(pool), "rows": res, "fetchedAt": int(time.time())}
+
+
 # ───────── 가치 지표 (PER·PBR·배당·애널리스트 목표가) ─────────
 def _infos(lst):
     out = {}
@@ -224,12 +985,22 @@ def _infos(lst):
     return out
 
 
+def _eok(s):
+    """'1,131조 2,549억' → 11312549 (억원)"""
+    s = str(s or "").replace(",", "")
+    jo = re.search(r"(\d+(?:\.\d+)?)조", s)
+    eok = re.search(r"(\d+(?:\.\d+)?)억", s)
+    v = (float(jo.group(1)) * 10000 if jo else 0) + (float(eok.group(1)) if eok else 0)
+    return v or None
+
+
 def _fund_kr(code):
     j = get_json(f"https://m.stock.naver.com/api/stock/{code}/integration", "https://m.stock.naver.com/")
     i = _infos(j.get("totalInfos"))
     etf = j.get("etfKeyIndicator") or {}
     c = j.get("consensusInfo") or {}
     return {
+        "mcap": _eok(i.get("marketValue")),
         "per": num(i.get("per")) or None, "pbr": num(i.get("pbr")) or None,
         "div": num(i.get("dividendYieldRatio")) if i.get("dividendYieldRatio") else (etf.get("dividendYieldTtm")),
         "fee": etf.get("totalFee"), "etf": j.get("stockEndType") == "etf",
@@ -285,6 +1056,185 @@ def fund(symbol):
     return cached(("fund", symbol), 3600 * 6, run)
 
 
+# ───────── 네이버: 종목 뉴스·공시 (추천 근거용) ─────────
+GOOD_WORDS = ("수주", "공급계약", "계약 체결", "계약체결", "흑자", "최대 실적", "사상 최대", "사상최대", "역대 최대",
+              "서프라이즈", "상회", "호실적", "호조", "급증", "목표가 상향", "목표주가 상향", "상향", "자사주", "소각",
+              "배당 확대", "증액", "신고가", "승인", "허가", "특허", "협약", "파트너십", "수출", "신제품", "출시",
+              "수혜", "반등", "성장", "호재", "돌파", "선정", "기대감", "강세", "급등", "매수 의견", "실적 개선", "턴어라운드",
+              "증가", "↑", "늘었")
+BAD_WORDS = ("하향", "적자", "손실", "하회", "쇼크", "제재", "입찰제한", "참가자격 제한", "소송", "유상증자", "횡령",
+             "배임", "리콜", "압수수색", "조사", "악재", "급락", "부진", "둔화", "우려", "철회", "취소", "불확실",
+             "경고", "상장폐지", "감자", "전환사채", "리스크", "위기", "급감", "역성장", "약세", "투자주의", "투자경고",
+             "가격제한폭 확대요건 도달(하락)", "불성실공시", "거래정지", "실적 감소", "매도 의견",
+             "감소", "↓", "늦춰", "지연", "감익", "축소", "급제동", "뚝", "밀리", "뺏기", "못 피", "타격", "추락")
+
+
+def _tone(title, body=""):
+    # 제목 신호를 본문보다 2배로 본다. "A지만 B" 제목은 뒤쪽(B)이 핵심이다
+    if "지만" in title:
+        title = title.split("지만")[-1]
+    g = 2 * sum(w in title for w in GOOD_WORDS) + sum(w in body for w in GOOD_WORDS)
+    b = 2 * sum(w in title for w in BAD_WORDS) + sum(w in body for w in BAD_WORDS)
+    return "good" if g > b else "bad" if b > g else "neutral"
+
+
+def _news_items(raw):
+    out = []
+    for grp in raw or []:
+        for it in grp.get("items", []) if isinstance(grp, dict) else []:
+            title = html.unescape(it.get("titleFull") or it.get("title") or "").strip()
+            body = html.unescape(it.get("body") or "").strip()
+            dt = str(it.get("datetime") or "")
+            out.append({
+                "kind": "news", "title": title, "body": body[:160], "source": it.get("officeName") or "",
+                "date": f"{dt[:4]}-{dt[4:6]}-{dt[6:8]}" if len(dt) >= 8 else "",
+                "url": it.get("mobileNewsUrl") or "", "tone": _tone(title, body),
+            })
+    return out
+
+
+def _stock_news(symbol):
+    items = []
+    if symbol.endswith((".KS", ".KQ")):
+        code = symbol[:6]
+        try:
+            items += _news_items(get_json(f"https://m.stock.naver.com/api/news/stock/{code}?pageSize=15",
+                                          "https://m.stock.naver.com/"))
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            for d in get_json(f"https://m.stock.naver.com/api/stock/{code}/disclosure?pageSize=10",
+                              "https://m.stock.naver.com/") or []:
+                title = html.unescape(d.get("title") or "")
+                title = re.sub(r"^\S+\(주\)\s*|^\S+\s+(?=\()", "", title).strip() or title
+                items.append({
+                    "kind": "disclosure", "title": title, "body": "", "source": "공시",
+                    "date": str(d.get("datetime") or "")[:10],
+                    "url": f"https://m.stock.naver.com/domestic/stock/{code}/disclosure/{d.get('disclosureId')}",
+                    "tone": _tone(title),
+                })
+        except Exception:  # noqa: BLE001
+            pass
+    else:
+        rc = _us_code(symbol.replace("-", "."))
+        if rc:
+            try:
+                items += _news_items(get_json(f"https://api.stock.naver.com/news/stock/{rc}?pageSize=15"))
+            except Exception:  # noqa: BLE001
+                pass
+    items.sort(key=lambda x: x["date"], reverse=True)
+    return {"symbol": symbol, "items": items, "fetchedAt": int(time.time())}
+
+
+def stock_news(symbol):
+    return cached(("news", symbol), 180, lambda: _stock_news(symbol))  # 긴급 알림용으로 3분
+
+
+# ───────── 등락률 순위: 오늘 오른 이유 (최근 뉴스·공시에서 근거를 골라 요약) ─────────
+RISE_CATS = [
+    ("수주·공급계약", r"수주|공급계약|공급 계약|계약 체결|납품|판매계약"),
+    ("실적 개선", r"흑자 ?전환|영업이익.{0,8}(증가|급증|개선)|순이익.{0,8}(증가|급증)|매출.{0,6}(증가|최대|성장)|호실적|어닝 ?서프|실적 개선|사상 최대"),
+    ("인수·합병·지분 변화", r"인수|합병|M&A|지분 ?취득|최대주주|경영권|공개매수"),
+    ("신약·임상·허가", r"임상|FDA|허가|신약|기술이전|기술수출|품목"),
+    ("정책·정부 발표", r"정부|정책|규제|법안|지원책|예산|권고|대통령|국회|행정명령"),
+    ("주주환원·증자", r"무상증자|자사주|배당|주주환원|액면분할"),
+    ("신기술·신사업", r"개발|특허|양산|신제품|공개|상용화|진출|협약|MOU|파트너"),
+    ("테마 동반 상승", r"테마|관련주|동반|수혜|급등주|일제히"),
+]
+RISE_UP = r"급등|상한가|강세|신고가|폭등|치솟|껑충|급상승|오름세|상승|뛰|들썩"
+# 하락 이유용
+FALL_CATS = [
+    ("증자·주식 물량 부담", r"유상증자|전환사채|CB|BW|신주인수권|블록딜|대량 ?매도|오버행|보호예수|지분 ?매각"),
+    ("실적 부진", r"적자|영업손실|어닝 ?쇼크|실적 ?부진|감소|하회|역성장|컨센서스 하회"),
+    ("악재 공시·사건", r"거래정지|상장폐지|관리종목|횡령|배임|소송|압수수색|검찰|기소|제재|리콜|화재|사고|불성실"),
+    ("수주·계약 차질", r"계약 ?해지|해지|취소|무산|지연|철회|중단"),
+    ("임상·허가 실패", r"임상.{0,6}(실패|중단|미달)|허가 ?(거절|반려)|CRL"),
+    ("정책·규제 우려", r"규제 ?(강화|우려)|관세|수출 ?(통제|제한)|제재|반덤핑|세무조사|조사 착수"),
+    ("차익실현·고평가", r"차익 ?실현|고평가|과열|목표가 ?(하향|낮)|투자의견 ?하향|매도 ?의견"),
+    ("테마 동반 하락", r"(테마|관련주|업종).{0,10}(약세|하락|급락)|동반 ?(하락|약세|급락)|일제히 (하락|급락|약세)|투심 ?악화"),
+]
+PX_NOISE = r"가격제한폭|확대요건|변동성 ?완화|VI ?발동|공매도 ?과열|단기과열|투자(주의|경고|위험)|시장경보|조회공시|현저한 ?시황변동|주가 ?급변"
+FALL_DN = r"급락|하한가|약세|신저가|폭락|추락|하락|떨어|미끄러|곤두박질|(?<!우)뚝"
+
+
+def _rise_why(code, name, down=False):
+    items = []
+    for suf in (".KS", ".KQ"):
+        got = stock_news(code + suf)["items"]
+        if got:
+            items = got
+            break
+    today = dt.datetime.now(KST).date()
+    scored = []
+    for it in items:
+        try:
+            age = (today - dt.date.fromisoformat(it["date"][:10])).days
+        except ValueError:
+            age = 9
+        if age > 4:
+            continue
+        text = it["title"] + " " + it.get("body", "")
+        sc = (3 if age <= 1 else 1) + (3 if name and name in it["title"] else 1 if name and name in text else 0)
+        same, other, CATS = (FALL_DN, RISE_UP, FALL_CATS) if down else (RISE_UP, r"급락|하락 전환|폭락|약세", RISE_CATS)
+        sc += 2 if re.search(same, it["title"]) else 0
+        sc += 2 if it["kind"] == "disclosure" else 0
+        sc -= 3 if re.search(other, it["title"]) and not re.search(same, it["title"]) else 0
+        cats = [c for c, rx in CATS if re.search(rx, it["title"])] or [c for c, rx in CATS if re.search(rx, text)]
+        # 하락 이유: 제목에 하락·악재 신호가 있고 호재 낱말이 없어야 근거로 인정
+        hit = bool(re.search(same, it["title"]) or [c for c, rx in CATS if re.search(rx, it["title"])])
+        if down and re.search(RISE_UP + "|" + "|".join(GOOD_WORDS), it["title"]) and not re.search(FALL_DN, it["title"]):
+            hit = False
+        if re.search(PX_NOISE, it["title"]):
+            hit, sc = False, sc - 5  # 가격이 움직인 '결과'로 나오는 자동 공시는 이유가 아님
+        if down and not hit:
+            cats, sc = [], sc - 5
+        scored.append({**it, "score": sc + len(cats), "cats": cats, "age": age, "match": hit})
+    scored.sort(key=lambda x: (-x["score"], x["age"]))
+    top = scored[:4]
+    cnt = {}
+    for i, it in enumerate(top):
+        for c in it["cats"]:
+            cnt[c] = cnt.get(c, 0) + (3 - min(i, 2))
+    cats = sorted(cnt, key=lambda c: -cnt[c])[:2]
+    if down and not (top and top[0]["match"]):
+        cats = []  # 하락 근거가 되는 기사가 없음 → 특별한 이유 없음
+    return {"code": code, "name": name, "cats": cats, "items": top, "noReason": bool(down and not (top and top[0]["match"])),
+            "fetchedAt": int(time.time())}
+
+
+def rise_why(code, name, down=False):
+    return cached(("rise_why", code, down), 300, lambda: _rise_why(code, name, down))
+
+
+# ───────── 기업 개요 3줄 (관심종목 호재·악재 팝업용) ─────────
+def _kr_brief(code):
+    url = f"https://navercomp.wisereport.co.kr/v2/company/c1010001.aspx?cmp_cd={code}"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=12) as r:
+            raw = r.read()
+    except Exception:  # noqa: BLE001
+        return {"code": code, "summary": [], "wics": None, "sector": None}
+    try:
+        text = raw.decode("cp949")
+    except UnicodeDecodeError:
+        text = raw.decode("utf-8", "ignore")
+    i = text.find('id="cmp_comment"')
+    if i < 0:
+        i = text.find("cmp_comment")
+    block = text[i:i + 4000] if i >= 0 else ""
+    lines = [re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", m))).strip()
+             for m in re.findall(r'<li class="dot_cmp"[^>]*>(.*?)</li>', block, re.S)]
+    wics = re.search(r"WICS\s*:\s*([^<]+)<", text)
+    sec = re.search(r"(?:KOSPI|KOSDAQ)\s*:\s*(?:코스피|코스닥)?\s*([^<]+)<", text)
+    return {"code": code, "summary": [x for x in lines if x][:3],
+            "wics": html.unescape(wics.group(1)).strip() if wics else None,
+            "sector": html.unescape(sec.group(1)).strip() if sec else None}
+
+
+def kr_brief(code):
+    return cached(("kr_brief2", code), 86400, lambda: _kr_brief(code))
+
+
 # ───────── Yahoo: 미국 거래 상위 / 급등 / 급락 ─────────
 def _us_movers():
     out = {}
@@ -309,6 +1259,480 @@ def _us_movers():
 
 def us_movers():
     return cached(("us_movers",), 300, _us_movers)
+
+
+# ───────── 네이버: 국내 업종별 등락 ─────────
+# 주요 테마: (표시 이름, 네이버 테마 번호들). 여러 개면 종목 수로 가중 평균한다
+KR_THEMES = [("바이오", (241, 172)), ("방산", (144,)), ("조선", (30,)), ("자동차", (159,)),
+             ("전력", (123,)), ("로봇", (505,)), ("2차전지", (64,)), ("원자력", (205,)),
+             ("해운", (36,)), ("반도체 소재·부품", (14,))]
+# 네이버 "업종"에서 가져오는 주요 테마: (표시 이름, 네이버 업종 번호들)
+KR_THEMES_IND = [("반도체", (278,)), ("소프트웨어", (287,)), ("가스유틸리티", (312,))]
+
+
+def _grp(g):
+    return {
+        "no": g.get("no"), "name": g.get("name"), "chg": num(g.get("changeRate")),
+        "count": g.get("totalCount") or 0, "rise": g.get("riseCount") or 0,
+        "fall": g.get("fallCount") or 0, "steady": g.get("steadyCount") or 0,
+    }
+
+
+def _kr_themes(ind_rows=()):
+    by_no = {}
+    for page in (1, 2, 3):
+        try:
+            d = get_json(f"https://m.stock.naver.com/api/stocks/theme?page={page}&pageSize=100",
+                         "https://m.stock.naver.com/")
+        except Exception:  # noqa: BLE001
+            break
+        for g in d.get("groups", []):
+            by_no[g.get("no")] = _grp(g)
+        if page * 100 >= (d.get("totalCount") or 0):
+            break
+    ind_by_no = {g["no"]: g for g in ind_rows}
+    out = []
+    srcs = [(name, nos, by_no) for name, nos in KR_THEMES] + [(name, nos, ind_by_no) for name, nos in KR_THEMES_IND]
+    for name, nos, pool in srcs:
+        gs = [pool[n] for n in nos if n in pool]
+        cnt = sum(g["count"] for g in gs)
+        if not gs or not cnt:
+            continue
+        out.append({
+            "name": name, "chg": round(sum(g["chg"] * g["count"] for g in gs) / cnt, 2), "count": cnt,
+            "rise": sum(g["rise"] for g in gs), "fall": sum(g["fall"] for g in gs),
+            "steady": sum(g["steady"] for g in gs), "src": " + ".join(g["name"] for g in gs),
+        })
+    out.sort(key=lambda r: r["chg"], reverse=True)
+    return out
+
+
+def _kr_industry():
+    d = get_json("https://m.stock.naver.com/api/stocks/industry?page=1&pageSize=100", "https://m.stock.naver.com/")
+    rows = [_grp(g) for g in d.get("groups", []) if g.get("name")]
+    rows.sort(key=lambda r: r["chg"], reverse=True)
+    return {"rows": rows, "themes": _kr_themes(rows), "status": d.get("marketStatus"), "fetchedAt": int(time.time())}
+
+
+def kr_industry():
+    return cached(("kr_industry",), 300, _kr_industry)
+
+
+# 업종 이름이 길거나 찾기 어려운 것 → 짧은 표시 이름
+IND_ALIAS = {"반도체와반도체장비": "반도체"}
+# 거래량 그래프의 주요 테마 = '국내 업종별 등락' 주요 테마와 같은 목록 (KR_THEMES + KR_THEMES_IND)
+def _vol_pinned():
+    return [(n, "theme", nos) for n, nos in KR_THEMES] + [(n, "industry", nos) for n, nos in KR_THEMES_IND]
+
+
+def _kr_theme_groups():
+    out = []
+    for page in (1, 2, 3, 4):
+        try:
+            d = get_json(f"https://m.stock.naver.com/api/stocks/theme?page={page}&pageSize=100",
+                         "https://m.stock.naver.com/")
+        except Exception:  # noqa: BLE001
+            break
+        out += [_grp(g) for g in d.get("groups", []) if g.get("name")]
+        if page * 100 >= (d.get("totalCount") or 0):
+            break
+    return out
+
+
+def _group_members(kind, no, per):
+    """업종/테마 구성 종목 중 거래대금 상위 per종목 (100종목 넘는 그룹은 다음 쪽까지 읽어 대형주가 빠지지 않게)"""
+    rows = []
+    for page in (1, 2, 3):
+        try:
+            d = get_json(f"https://m.stock.naver.com/api/stocks/{kind}/{no}?page={page}&pageSize=100",
+                         "https://m.stock.naver.com/")
+        except Exception:  # noqa: BLE001
+            break
+        rows += [s for s in d.get("stocks", []) if s.get("stockEndType") == "stock"]
+        if page * 100 >= (d.get("totalCount") or 0):
+            break
+    rows.sort(key=lambda s: num(s.get("accumulatedTradingValue")), reverse=True)
+    return [{"code": s["itemCode"], "name": s.get("stockName"), "vol": num(s.get("accumulatedTradingVolume")),
+             "tv": num(s.get("accumulatedTradingValue")),
+             "date": str(s.get("localTradedAt") or "")[:10].replace("-", "")} for s in rows[:per]]
+
+
+def _vol_rows(groups, lists):
+    """groups: [{no, name, chg, count}], lists: 그룹별 대표 종목 → 거래량 등락 행 (오늘 거래량 합 vs 전일 거래량 합)"""
+    codes = sorted({m["code"] for ms in lists for m in ms})
+    flows = dict(zip(codes, _pool.map(kr_flow, codes)))
+    out = []
+    for g, ms in zip(groups, lists):
+        today = prev = 0.0
+        used = []
+        for m in ms:
+            f = flows.get(m["code"]) or []
+            p = next((r["volume"] for r in f if r["date"] and m["date"] and r["date"] < m["date"]), None)
+            if not p or not m["vol"]:
+                continue
+            today += m["vol"]
+            prev += p
+            used.append(m["name"])
+        if not prev:
+            continue
+        out.append({"no": g["no"], "name": IND_ALIAS.get(g["name"], g["name"]), "chg": round((today / prev - 1) * 100, 1),
+                    "vol": today, "prev": prev, "priceChg": g.get("chg"), "count": g.get("count"), "stocks": used})
+    return out
+
+
+def _kr_industry_volume(kind="industry", per=5):
+    """업종(테마)별 거래량 등락: 그룹마다 거래대금 상위 per종목의 오늘 거래량 합 vs 전일 거래량 합"""
+    groups = kr_industry()["rows"] if kind == "industry" else _kr_theme_groups()
+    out = _vol_rows(groups, list(_pool.map(lambda g: _group_members(kind, g["no"], per), groups)))
+    out.sort(key=lambda r: r["chg"], reverse=True)
+    if not out:
+        return {"error": "업종별 거래량을 불러오지 못했습니다"}
+    return {"kind": kind, "rows": out, "per": per, "status": kr_industry().get("status"), "fetchedAt": int(time.time())}
+
+
+def _kr_pinned_volume(per=5):
+    ind = kr_industry()
+    price = {t["name"]: t for t in ind.get("themes", [])}
+    specs = _vol_pinned()
+    jobs = [(kind, no) for _, kind, nos in specs for no in nos]
+    got = dict(zip(jobs, _pool.map(lambda j: _group_members(j[0], j[1], per), jobs)))
+    groups, lists = [], []
+    for name, kind, nos in specs:
+        seen, ms = set(), []
+        for no in nos:  # 번호가 여러 개면 합쳐서 거래대금 상위 per종목
+            for m in got.get((kind, no)) or []:
+                if m["code"] not in seen:
+                    seen.add(m["code"])
+                    ms.append(m)
+        ms.sort(key=lambda m: m["tv"], reverse=True)
+        p = price.get(name) or {}
+        groups.append({"no": nos[0], "name": name, "chg": p.get("chg"), "count": p.get("count"), "pinKind": kind})
+        lists.append(ms[:per])
+    rows = _vol_rows(groups, lists)
+    kinds = {g["name"]: g["pinKind"] for g in groups}
+    for r in rows:
+        r["pinKind"] = kinds.get(r["name"])
+    rows.sort(key=lambda r: r["chg"], reverse=True)
+    return rows
+
+
+def kr_industry_volume(kind="industry"):
+    kind = "theme" if kind == "theme" else "industry"
+    d = cached(("kr_industry_volume", kind), 300, lambda: _kr_industry_volume(kind))
+    if isinstance(d, dict) and not d.get("error"):
+        d = {**d, "pinned": cached(("kr_pinned_volume",), 300, _kr_pinned_volume) or []}
+    return d
+
+
+# ───────── Yahoo: 간밤 미국 시장 레이더 (지수·기술주·섹터·매크로) ─────────
+US_NIGHT = {
+    "index": [("^GSPC", "S&P 500"), ("^IXIC", "나스닥"), ("^DJI", "다우"), ("^SOX", "필라델피아 반도체"),
+              ("^RUT", "러셀 2000"), ("^VIX", "VIX 공포지수")],
+    "tech": [("NVDA", "엔비디아"), ("AAPL", "애플"), ("MSFT", "마이크로소프트"), ("GOOGL", "알파벳"),
+             ("AMZN", "아마존"), ("META", "메타"), ("TSLA", "테슬라"), ("AVGO", "브로드컴"),
+             ("TSM", "TSMC"), ("AMD", "AMD"), ("MU", "마이크론"), ("PLTR", "팔란티어")],
+    "sector": [("XLK", "기술"), ("XLC", "커뮤니케이션"), ("XLY", "경기소비재"), ("XLF", "금융"),
+               ("XLV", "헬스케어"), ("XLI", "산업재"), ("XLE", "에너지"), ("XLB", "소재"),
+               ("XLP", "필수소비재"), ("XLU", "유틸리티"), ("XLRE", "부동산")],
+    "macro": [("^TNX", "미 10년물 금리"), ("KRW=X", "원/달러 환율"), ("DX-Y.NYB", "달러 인덱스"),
+              ("CL=F", "WTI 유가"), ("GC=F", "금"), ("BTC-USD", "비트코인")],
+    # 보유종목 매도 알림용 선행지표 (교육자료: 나스닥 선물·유럽 증시)
+    "lead": [("NQ=F", "나스닥 선물"), ("ES=F", "S&P500 선물"), ("^GDAXI", "독일 DAX"), ("^FTSE", "영국 FTSE")],
+    # 쉽게 보는 시장: 미국 테마 섹터 (대표 ETF·종목 평균 등락)
+    "theme": [("XLU", "유틸리티 ETF"), ("GRID", "스마트그리드 ETF"), ("GEV", "GE버노바"), ("VRT", "버티브"),
+              ("AIQ", "AI ETF"), ("PLTR", "팔란티어"), ("ORCL", "오라클"),
+              ("URA", "우라늄 ETF"), ("NLR", "원전 ETF"), ("CCJ", "카메코"), ("OKLO", "오클로"), ("SMR", "뉴스케일"),
+              ("XPH", "제약 ETF"), ("LLY", "일라이릴리"), ("PFE", "화이자"), ("XBI", "바이오 ETF"),
+              ("LIT", "2차전지 ETF"), ("ALB", "앨버말"), ("QS", "퀀텀스케이프")],
+}
+
+
+def _us_quote(sym):
+    try:
+        raw = get_yahoo("/v8/finance/chart/"
+                       + urllib.parse.quote(sym) + "?range=1d&interval=1d")
+        meta = raw["chart"]["result"][0].get("meta", {})
+    except Exception:  # noqa: BLE001
+        return None
+    # range=1d 의 chartPreviousClose = 직전 거래일 종가 (24시간 거래되는 환율·코인도 야후 기준과 일치)
+    price = meta.get("regularMarketPrice")
+    prev = meta.get("chartPreviousClose") or meta.get("previousClose")
+    if not price or not prev:
+        return None
+    reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
+    now = time.time()
+    return {
+        "price": price, "prev": prev, "chg": price / prev - 1 if prev else 0,
+        "time": meta.get("regularMarketTime"),
+        "open": bool(reg.get("start") and reg["start"] <= now < reg.get("end", 0)),
+    }
+
+
+def _lithium():
+    """탄산리튬 가격 (CNY/톤, Trading Economics 공개 페이지) — 2차전지 참고용. 일·월·연 변동률과 2017년 이후 최고·최저"""
+    try:
+        req = urllib.request.Request("https://tradingeconomics.com/commodity/lithium",
+                                     headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            s = r.read().decode("utf-8", "replace")
+    except Exception:  # noqa: BLE001
+        return None
+    m = re.search(r"Lithium [a-z ]{2,40}?(?:to|at) ([\d,.]+) CNY/T on ([A-Za-z]+ \d+, \d{4})"
+                  r"(?:, (up|down) ([\d.]+)% from the previous day)?", s)
+    if not m:
+        return None
+    price = float(m.group(1).replace(",", ""))
+    day = float(m.group(4)) * (-1 if m.group(3) == "down" else 1) if m.group(4) else 0.0
+    mm = re.search(r"past month, Lithium(?:&#39;|')s price has (risen|fallen|increased|decreased) ([\d.]+)%", s)
+    yy = re.search(r"(up|down) ([\d.]+)% compared to the same time last year", s)
+    hl = re.search(r"([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+2017 - \d{4}\s+CNY/T", re.sub(r"<[^>]+>", " ", s))
+    sg = lambda w: -1 if w in ("fallen", "decreased", "down") else 1
+    fx = _us_quote("CNY=X")  # 달러/위안 → 달러 환산
+    return {"price": price, "usd": round(price / fx["price"]) if fx else None, "day": day, "date": m.group(2),
+            "month": float(mm.group(2)) * sg(mm.group(1)) if mm else None,
+            "year": float(yy.group(2)) * sg(yy.group(1)) if yy else None,
+            "high": float(hl.group(3)) if hl else None, "low": float(hl.group(4)) if hl else None,
+            "unit": "CNY/T", "source": "Trading Economics"}
+
+
+def _us_night():
+    out = {}
+    out["lithium"] = cached(("lithium",), 1800, _lithium)  # 30분
+    for grp, items in US_NIGHT.items():
+        quotes = list(_pool.map(lambda x: _us_quote(x[0]), items))
+        out[grp] = [{"symbol": s, "name": n, **q} for (s, n), q in zip(items, quotes) if q]
+    ref = next((x for x in out["index"] if x["symbol"] == "^GSPC"), None)
+    out["marketTime"] = ref and ref["time"]
+    out["open"] = bool(ref and ref["open"])
+    out["fetchedAt"] = int(time.time())
+    if len(out["index"]) < 4 or len(out["macro"]) < 4:
+        return None  # 연결 실패: 저장하지 않음
+    out["lithium"] = out["lithium"] or (_keep.get("us_night") or {}).get("lithium")
+    return keep("us_night", out)
+
+
+def us_night():
+    r = cached(("us_night",), 120, _us_night)  # 선행지표 긴급 알림용 2분
+    if r is None and _keep.get("us_night"):
+        r = {**_keep["us_night"], "open": False, "stale": True}
+    return r or {"error": "미국 지표를 불러오지 못했습니다"}
+
+
+# ───────── 주요 일정·발표 결과 (미국·한국 경제지표, 금리 결정, 미국 대형주 실적) ─────────
+TE = "https://tradingeconomics.com/"
+# (페이지, 행 제목, 이름, 나라, 해석 종류)
+ECON = [
+    ("united-states/interest-rate", r"Interest Rate Decision", "미국 기준금리 결정(FOMC)", "US", "rate"),
+    ("united-states/inflation-cpi", r"Inflation Rate YoY", "미국 소비자물가(CPI)", "US", "infl"),
+    ("united-states/core-inflation-rate", r"Core Inflation Rate YoY", "미국 근원 소비자물가", "US", "infl"),
+    ("united-states/producer-price-inflation-mom", r"^PPI MoM", "미국 생산자물가(PPI, 전월비)", "US", "infl"),
+    ("united-states/core-pce-price-index-annual-change", r"Core PCE", "미국 근원 PCE 물가", "US", "infl"),
+    ("united-states/unemployment-rate", r"Unemployment Rate", "미국 실업률", "US", "unemp"),
+    ("united-states/non-farm-payrolls", r"Non Farm Payrolls", "미국 비농업 신규고용", "US", "job"),
+    ("united-states/jobless-claims", r"Initial Jobless Claims", "미국 신규 실업수당 청구", "US", "unemp"),
+    ("united-states/gdp-growth", r"QoQ", "미국 GDP 성장률", "US", "grow"),
+    ("united-states/retail-sales", r"Retail Sales MoM", "미국 소매판매(전월비)", "US", "grow"),
+    ("united-states/business-confidence", r"ISM Manufacturing PMI", "미국 ISM 제조업지수", "US", "grow"),
+    ("south-korea/interest-rate", r"Interest Rate Decision", "한국은행 기준금리 결정", "KR", "rate"),
+    ("south-korea/inflation-cpi", r"Inflation Rate YoY", "한국 소비자물가", "KR", "infl"),
+    ("south-korea/gdp-growth", r"QoQ", "한국 GDP 성장률", "KR", "grow"),
+    ("japan/interest-rate", r"Interest Rate Decision", "일본은행 기준금리 결정", "JP", "boj"),
+]
+_ev_pool = ThreadPoolExecutor(max_workers=3)
+_ev_next = {}  # 페이지별 다음에 다시 읽을 시각
+
+
+def _strip(h):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", h))).strip()
+
+
+def _econ_page(item):
+    """지표 페이지의 일정표 → [{id, ts, name, ref, actual, prev, cons}]. 평소 6시간, 발표 직후엔 2분마다 다시 읽음"""
+    path, pat, name, ctry, kind = item
+    now, old = time.time(), _keep.get("ev:" + path) or []
+    if now < _ev_next.get(path, 0):
+        return old
+    _ev_next[path] = now + 300
+    try:
+        page = get_text(TE + path, 20)
+    except Exception:  # noqa: BLE001
+        return old
+    rows = []
+    for rid, body in re.findall(r"(?s)<tr data-id=\"(\d+)\" class='an-estimate-row'[^>]*>(.*?)</tr>", page):
+        td = [_strip(x) for x in re.findall(r"(?s)<td[^>]*>(.*?)</td>", body)]
+        if len(td) < 7 or not re.search(pat, td[2]):
+            continue
+        try:
+            t = dt.datetime.strptime(td[0] + " " + td[1], "%Y-%m-%d %I:%M %p").replace(tzinfo=dt.timezone.utc).timestamp()
+        except ValueError:
+            continue
+        rows.append({"id": "te" + rid, "ts": int(t), "name": name, "ref": td[3], "country": ctry, "kind": kind,
+                     "actual": td[4], "prev": td[5], "cons": td[6]})
+    if not rows:
+        return old
+    waiting = any(r["ts"] <= now < r["ts"] + 6 * 3600 and not r["actual"] for r in rows)
+    due = min([r["ts"] for r in rows if r["ts"] > now], default=now + 21600)
+    _ev_next[path] = now + 110 if waiting else min(now + 21600, due + 20)
+    return rows if rows == old else keep("ev:" + path, rows)
+
+
+def _et(y, m, d, hh, mm):
+    """미국 동부시간 → epoch (서머타임: 3월 둘째 일요일 ~ 11월 첫째 일요일)"""
+    a = dt.date(y, 3, 8)
+    a += dt.timedelta(days=(6 - a.weekday()) % 7)
+    b = dt.date(y, 11, 1)
+    b += dt.timedelta(days=(6 - b.weekday()) % 7)
+    off = -4 if a <= dt.date(y, m, d) < b else -5
+    return int(dt.datetime(y, m, d, hh, mm, tzinfo=dt.timezone(dt.timedelta(hours=off))).timestamp())
+
+
+def _mcap(t):
+    m = re.match(r"\$([\d.]+)([MBT])", t)
+    return float(m.group(1)) * {"M": 1e6, "B": 1e9, "T": 1e12}[m.group(2)] if m else 0
+
+
+def _earnings():
+    """미국 대형주 실적 발표 일정·결과 (시가총액 1천억 달러 이상 + 화면에서 쓰는 주요 종목)"""
+    try:
+        page = get_text(TE + "united-states/earnings", 20)
+    except Exception:  # noqa: BLE001
+        return None
+    ko = {s: n for g in ("tech", "theme") for s, n in US_NIGHT[g]}
+    ko.update({"ADBE": "어도비", "COST": "코스트코", "NFLX": "넷플릭스", "INTC": "인텔", "QCOM": "퀄컴", "ASML": "ASML", "JPM": "JP모건",
+               "NKE": "나이키", "FDX": "페덱스", "CRM": "세일즈포스", "AMAT": "어플라이드머티리얼즈", "LRCX": "램리서치", "SNPS": "시놉시스"})
+    today, day, out = dt.datetime.now(dt.timezone.utc).date(), None, []
+    for tr in re.findall(r"(?s)<tr[^>]*>.*?</tr>", page):
+        h = re.match(r"(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day (\w{3})\w* (\d+)", _strip(tr))
+        if h:
+            mon = "JanFebMarAprMayJunJulAugSepOctNovDec".find(h.group(1)) // 3 + 1
+            day = min((dt.date(y, mon, int(h.group(2))) for y in (today.year - 1, today.year, today.year + 1)
+                       if mon and not (mon == 2 and h.group(2) == "29" and y % 4)), key=lambda x: abs((x - today).days), default=None)
+            continue
+        sym = re.search(r"data-symbol='([\w.\-]+):US'", tr)
+        td = [_strip(x) for x in re.findall(r"(?s)<td[^>]*>(.*?)</td>", tr)]
+        if not sym or not day or len(td) < 11:
+            continue
+        t = sym.group(1)
+        if _mcap(td[8]) < 1e11 and t not in ko:
+            continue
+        am = td[10] == "AM"
+        nm = ko.get(t) or re.sub(r"\s+\S+:US$", "", td[1])
+        out.append({"id": f"er{t}{day}", "ts": _et(day.year, day.month, day.day, 8 if am else 16, 0 if am else 5), "name": f"{nm} 실적 발표",
+                    "ref": "장 시작 전" if am else "장 마감 후", "country": "US", "kind": "eps", "sym": t,
+                    "actual": td[2], "cons": td[3], "prev": td[4]})
+    return out or None
+
+
+def _talks():
+    """연준 의장 연설·FOMC 의사록 등 (Forex Factory 이번 주 일정, 중요도 높음만)"""
+    out = []
+    for x in get_json("https://nfs.faireconomy.media/ff_calendar_thisweek.json") or []:
+        t = x.get("title") or ""
+        if x.get("country") != "USD" or not re.search(r"Fed Chair|FOMC (Meeting Minutes|Press Conference)|President .*Speaks", t):
+            continue
+        nm = "FOMC 의사록 공개" if "Minutes" in t else "연준 의장 기자회견" if "Press" in t else "연준 의장 연설" if "Fed Chair" in t else "미국 대통령 연설"
+        ts = int(dt.datetime.fromisoformat(x["date"]).timestamp())
+        out.append({"id": f"ff{ts}{nm}", "ts": ts, "name": nm, "ref": "", "country": "US", "kind": "talk", "actual": "", "cons": "", "prev": ""})
+    return out
+
+
+def _safe(key, ttl, fn):
+    def load():
+        try:
+            return fn()
+        except Exception:  # noqa: BLE001
+            return None
+    r = cached((key,), ttl, load)
+    if r is None:
+        return _keep.get(key) or []
+    if _keep.get(key) != r:
+        keep(key, r)
+    return r
+
+
+def _events():
+    now = time.time()
+    rows = [r for p in _ev_pool.map(_econ_page, ECON) for r in p]
+    rows += _safe("earnings", 1200, _earnings) + _safe("talks", 10800, _talks)
+    rows = [r for r in rows if now - 4 * 86400 < r["ts"] < now + 14 * 86400]
+    rows.sort(key=lambda r: r["ts"])
+    return {"rows": rows, "fetchedAt": int(now)}
+
+
+def events():
+    return cached(("events",), 60, _events)
+
+
+# ───────── 방송·통신사·유튜브 증시 속보 ─────────
+YT = "https://www.youtube.com/feeds/videos.xml?channel_id="
+FEEDS = [
+    ("연합뉴스", "통신사", "https://www.yna.co.kr/rss/economy.xml"), ("연합뉴스", "통신사", "https://www.yna.co.kr/rss/market.xml"),
+    ("연합뉴스", "통신사", "https://www.yna.co.kr/rss/international.xml"),
+    ("연합뉴스TV", "TV", "https://www.yonhapnewstv.co.kr/category/news/economy/feed/"),
+    ("SBS", "TV", "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=02"),
+    ("한국경제", "신문", "https://www.hankyung.com/feed/finance"), ("매일경제", "신문", "https://www.mk.co.kr/rss/50200011/"),
+    ("한국경제TV", "유튜브", YT + "UCF8AeLlUbEpKju6v1H6p8Eg"), ("SBS Biz", "유튜브", YT + "UCbMjg2EvXs_RUGW-KrdM3pw"),
+    ("연합뉴스TV", "유튜브", YT + "UCTHCOPwqNfZ0uiKOvFyhGwg"), ("YTN", "유튜브", YT + "UChlgI3UHCOnwUGzWzbJ3H5w"),
+]
+NEWS_FLASH = re.compile(r"속보|긴급|특보|\[[12]보\]")
+NEWS_TOPIC = re.compile(r"증시|코스피|코스닥|나스닥|뉴욕증시|다우|S&P|환율|국채|금리|연준|FOMC|한은|금통위|물가|CPI|PCE|고용|실업|관세|반도체|엔비디아|삼성전자|하이닉스|"
+                        r"테슬라|실적|영업이익|수출|유가|호르무즈|공습|휴전|선전포고|디폴트|신용등급|셧다운|공매도|사이드카|서킷")
+# 속보 표시가 없어도 바로 알릴 만한 일
+NEWS_STRONG = re.compile(r"서킷브레이커 ?발동|사이드카 ?발동|기준금리.{0,14}(인상|인하|동결)(?!.{0,6}(전망|가능|기대|우려|시사|여부|할까|\?))|"
+                         r"신용등급.{0,8}(강등|하향)|(삼성전자|SK하이닉스|엔비디아).{0,20}(잠정실적|영업이익.{0,12}조)")
+NEWS_BIG = re.compile(r"(엔비디아|삼성전자|SK하이닉스|테슬라|코스피|코스닥|나스닥|뉴욕증시)[^…]{0,22}?(폭락|급락|급등|폭등|쇼크|사이드카|서킷브레이커|제출 ?연기|회계부정|파산)")
+NEWS_SKIP = re.compile(r"#Shorts|^\[표\]|차트 분석|부고|인사\]|운세|날씨|호우|폭우|대설|한파|지진|헤드라인|다시보기|풀영상|\bLIVE\b|라이브|전문가|투자 ?노하우")
+
+
+def _feed(f):
+    src, kind, url = f
+    try:
+        x = get_text(url, 10)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for it in re.findall(r"(?s)<(?:item|entry)\b.*?</(?:item|entry)>", x)[:40]:
+        g = lambda p: (re.search(p, it) or [None, ""])[1]  # noqa: E731
+        title = _strip(html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", g(r"(?s)<title[^>]*>(.*?)</title>"))))
+        when = g(r"<(?:pubDate|published)>(.*?)</(?:pubDate|published)>").strip()
+        link = g(r"(?s)<link>(.*?)</link>") or g(r'<link[^>]*href="([^"]+)"')
+        link = html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", link)).strip()
+        try:
+            t = dt.datetime.fromisoformat(when) if when[:2] == "20" else email.utils.parsedate_to_datetime(re.sub(r"(\+\d\d):(\d\d)$", r"\1\2", when))
+            ts = int(t.timestamp())
+        except (ValueError, TypeError):
+            continue
+        if title and link.startswith("http"):
+            out.append({"title": title, "src": src, "kind": kind, "url": link, "ts": ts})
+    return out
+
+
+def _sim(a, b):
+    g = lambda t: {t[i:i + 2] for i in range(len(t) - 1)}  # noqa: E731
+    c = lambda t: re.sub(r"[^가-힣A-Za-z0-9]|속보|긴급|특보", "", t)  # noqa: E731
+    x, y = g(c(a)), g(c(b))
+    return len(x & y) / max(1, min(len(x), len(y)))
+
+
+def _market_news():
+    now, seen, out = time.time(), [], []
+    rows = [r for p in _pool.map(_feed, FEEDS) for r in p if now - 86400 < r["ts"] <= now + 600]
+    if not rows:
+        return None
+    for r in sorted(rows, key=lambda r: -r["ts"]):
+        t = r["title"]
+        if NEWS_SKIP.search(t) or not NEWS_TOPIC.search(t) or any(_sim(t, q) > .5 for q in seen):
+            continue
+        seen.append(t)
+        big = NEWS_BIG.search(t)
+        r["topic"] = f"{big[1]} {big[2][-2:]}" if big else None
+        r["urgent"] = bool(big or NEWS_FLASH.search(t) or NEWS_STRONG.search(t))
+        out.append(r)
+    return {"rows": out[:60], "sources": len({r["src"] + r["kind"] for r in rows}), "fetchedAt": int(now)}
+
+
+def market_news():
+    return cached(("market_news",), 90, _market_news) or {"error": "뉴스를 불러오지 못했습니다"}
 
 
 # ───────── Claude AI 챗봇 (선택 기능) ─────────
@@ -419,6 +1843,11 @@ button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:13px;bac
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        if self.path == "/index.html":  # 화면을 고치면 새로고침 때 바로 반영
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
 
@@ -513,6 +1942,21 @@ class Handler(SimpleHTTPRequestHandler):
                 if per in PERIODS:
                     return self._json(fetch_chart(s, *PERIODS[per]))
                 return self._json(fetch_chart(s))
+            if u.path == "/api/news":
+                s = qs.get("symbol", [""])[0].strip()
+                if not SYMBOL_RE.match(s):
+                    return self._json({"error": "잘못된 종목 코드"}, 400)
+                return self._json(stock_news(s))
+            if u.path == "/api/kr/rise-why":
+                c = qs.get("code", [""])[0].strip()
+                if not CODE_RE.match(c):
+                    return self._json({"error": "잘못된 종목 코드"}, 400)
+                return self._json(rise_why(c, qs.get("name", [""])[0].strip()[:40], qs.get("dir", [""])[0] == "down"))
+            if u.path == "/api/kr/brief":
+                c = qs.get("code", [""])[0].strip()
+                if not CODE_RE.match(c):
+                    return self._json({"error": "잘못된 종목 코드"}, 400)
+                return self._json(kr_brief(c))
             if u.path == "/api/kr/universe":
                 return self._json({"rows": kr_universe()})
             if u.path == "/api/kr/flow":
@@ -534,12 +1978,68 @@ class Handler(SimpleHTTPRequestHandler):
                 if not b or not b.get("stockName"):
                     return self._json({"error": "종목을 찾을 수 없습니다"}, 404)
                 return self._json({"symbol": code + (".KS" if b.get("sosok") == "0" else ".KQ"), "name": b["stockName"]})
+            if u.path == "/api/kr/search":
+                q = qs.get("q", [""])[0].strip()[:30]
+                if not q:
+                    return self._json({"rows": []})
+                d = cached(("kr_search", q), 86400, lambda: get_json(
+                    "https://ac.stock.naver.com/ac?target=stock&q=" + urllib.parse.quote(q), "https://m.stock.naver.com/"))
+                rows = [{"symbol": it["code"] + (".KS" if it.get("typeCode") == "KOSPI" else ".KQ"), "name": it["name"]}
+                        for it in (d or {}).get("items", [])
+                        if it.get("nationCode") == "KOR" and it.get("typeCode") in ("KOSPI", "KOSDAQ") and CODE_RE.match(it.get("code", ""))]
+                return self._json({"rows": rows[:10]})
+            if u.path == "/api/kr/live":
+                codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:300]
+                return self._json(kr_live(codes))
+            if u.path == "/api/kr/sobujang":
+                return self._json(kr_sobujang(qs.get("group", ["반도체"])[0]))
+            if u.path == "/api/kr/screen":
+                codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:300]
+                return self._json(kr_screen(codes))
+            if u.path == "/api/kr/sector":
+                return self._json(kr_sector(qs.get("group", ["반도체"])[0]))
+            if u.path == "/api/kr/trade-top":
+                return self._json(kr_trade_top(qs.get("market", ["all"])[0]))
+            if u.path == "/api/kr/volume-top":
+                return self._json(kr_volume_top(qs.get("market", ["all"])[0]))
+            if u.path == "/api/kr/spikes":
+                return self._json(kr_spikes())
+            if u.path == "/api/nq-live":
+                return self._json(nq_live())
+            if u.path == "/api/kr/watch-rank":
+                codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:400]
+                return self._json(kr_watch_rank(codes, qs.get("market", ["all"])[0]))
+            if u.path == "/api/kr/nxt":
+                codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:300]
+                return self._json(kr_nxt_universe(codes))
+            if u.path == "/api/kr/chg-top":
+                return self._json(kr_chg_top(qs.get("market", ["all"])[0]))
+            if u.path == "/api/kr/inv-rank":
+                codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:200]
+                return self._json(kr_inv_rank(codes))
+            if u.path == "/api/kr/frgn-top":
+                return self._json(kr_frgn_top())
             if u.path == "/api/kr/foreign-rank":
                 return self._json(kr_foreign_rank())
+            if u.path == "/api/kr/quote":
+                codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:200]
+                return self._json(kr_quote(codes))
+            if u.path == "/api/kr/pulse":
+                return self._json(kr_pulse())
             if u.path == "/api/ai-status":
                 return self._json(ai_status())
             if u.path == "/api/us/movers":
                 return self._json(us_movers())
+            if u.path == "/api/kr/industry":
+                return self._json(kr_industry())
+            if u.path == "/api/kr/industry-volume":
+                return self._json(kr_industry_volume(qs.get("kind", ["industry"])[0]))
+            if u.path == "/api/us/night":
+                return self._json(us_night())
+            if u.path == "/api/events":
+                return self._json(events())
+            if u.path == "/api/market-news":
+                return self._json(market_news())
         except Exception as e:  # noqa: BLE001
             return self._json({"error": f"외부 데이터 요청 실패 ({e.__class__.__name__})"}, 502)
         if u.path in STATIC:
