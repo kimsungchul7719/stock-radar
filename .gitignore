@@ -3,3 +3,4 @@ api_key.txt
 .claude/
 __pycache__/
 last_good.json*
+chg_hist.json*

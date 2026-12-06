@@ -241,7 +241,7 @@ def _kr_rank(key, market="all", n=100):
         pool = [r for r in pool if r["volume"] > 0 and r["price"] > 0]
     rows = sorted(pool, key=lambda r: r[key], reverse=True)[:n]
     ind = kr_ind_map()
-    rows = _with_streak([{**r, "ind": ind.get(r["code"])} for r in rows])
+    rows = _with_prev_days(_with_streak([{**r, "ind": ind.get(r["code"])} for r in rows]))
     return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"]}
 
 
@@ -535,6 +535,46 @@ def kr_spikes():
     return {"rows": out[:40], "open": True, "fetchedAt": d["fetchedAt"]}
 
 
+_pd_wait = set()
+_pd_lock = threading.Lock()
+
+
+def _pd_fill(syms):
+    try:
+        list(_pool.map(krx_daily, syms))
+    finally:
+        with _pd_lock:
+            _pd_wait.difference_update(syms)
+
+
+def _with_prev_days(rows):
+    """rows 에 d1·d2 = 1일 전·2일 전 정규장 종가와 그날 등락률 (최근 거래일 기준)"""
+    T = _latest_day()
+    days = [d for d in _trade_days() if T and d < T]
+    if len(days) < 2:
+        return rows
+    d1, d2 = days[-1], days[-2]
+    todo = []
+    out = []
+    for r in rows:
+        sym = r["code"] + (".KQ" if r.get("market") == "KOSDAQ" else ".KS")
+        hit = _cache.get(("krx_daily", sym))
+        if not hit:
+            todo.append(sym)
+            out.append(r)
+            continue
+        a = _official_chg(sym, d1)
+        b = _official_chg(sym, d2)
+        out.append({**r, "d1": {"price": a[0], "chgPct": a[1]} if a[0] else None,
+                    "d2": {"price": b[0], "chgPct": b[1]} if b[0] else None, "d1Date": d1, "d2Date": d2})
+    with _pd_lock:
+        todo = [x for x in todo if x not in _pd_wait]
+        _pd_wait.update(todo)
+    if todo:
+        threading.Thread(target=_pd_fill, args=(todo,), daemon=True).start()
+    return out
+
+
 def kr_chg_top(market="all"):
     return _kr_rank("chgPct", market)
 
@@ -547,7 +587,7 @@ def kr_watch_rank(codes, market="all"):
     want = set(codes)
     pool = [r for r in d["rows"] if r["code"] in want and (market not in ("KOSPI", "KOSDAQ") or r["market"] == market)]
     ind = kr_ind_map()
-    rows = _with_streak(sorted(({**r, "ind": ind.get(r["code"])} for r in pool), key=lambda r: r["chgPct"], reverse=True))
+    rows = _with_prev_days(_with_streak(sorted(({**r, "ind": ind.get(r["code"])} for r in pool), key=lambda r: r["chgPct"], reverse=True)))
     return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"]}
 
 
@@ -762,8 +802,8 @@ _nxt_hist = {}       # code → [(시각, 가격)] 저녁장 2분 급변 계산�
 
 
 def _krx_daily(sym):
-    """[(YYYYMMDD, 정규장 종가)] 최근 5일 — 야후 KRX 일봉 (네이버 일봉은 저녁에 종가가 NXT 가격으로 바뀌어 쓰지 않음)"""
-    raw = get_yahoo("/v8/finance/chart/" + urllib.parse.quote(sym) + "?range=5d&interval=1d")["chart"]["result"][0]
+    """[(YYYYMMDD, 정규장 종가)] 최근 한 달 — 야후 KRX 일봉 (네이버 일봉은 저녁에 종가가 NXT 가격으로 바뀌어 쓰지 않음)"""
+    raw = get_yahoo("/v8/finance/chart/" + urllib.parse.quote(sym) + "?range=1mo&interval=1d")["chart"]["result"][0]
     return [(dt.datetime.fromtimestamp(t, KST).strftime("%Y%m%d"), c)
             for t, c in zip(raw.get("timestamp") or [], raw["indicators"]["quote"][0].get("close") or []) if c]
 
@@ -877,6 +917,184 @@ def kr_nxt_universe(extra):
     codes = list(dict.fromkeys(top + extra))
     res = kr_nxt(codes)
     return {**res, "top": top}
+
+
+# ───────── 등락률 100위 관리: 거래일마다 '정규장 공식 등락률' 상위 100 을 기록하고 다음 거래일 등락과 비교 ─────────
+# 네이버 전 종목 시세는 장 마감 뒤 NXT·시간외 가격으로 바뀌므로, 후보(상위 250)만 고른 뒤 야후 KRX 일봉으로 공식 등락률을 다시 계산
+_CHG_FILE = os.path.join(ROOT, "chg_hist.json")
+_chg_lock = threading.Lock()
+_chg_busy = threading.Event()
+try:
+    with open(_CHG_FILE, encoding="utf-8") as _f:
+        _chg = json.load(_f)
+except (OSError, ValueError):
+    _chg = {}
+
+
+def _chg_save():
+    with _chg_lock:
+        for k in sorted(_chg)[:-30]:  # 최근 30거래일만
+            del _chg[k]
+        tmp = _CHG_FILE + ".tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(_chg, f, ensure_ascii=False)
+            os.replace(tmp, _CHG_FILE)
+        except OSError:
+            pass
+
+
+def _sym(r):
+    return r["code"] + (".KQ" if r.get("market") == "KOSDAQ" else ".KS")
+
+
+def _official_chg(sym, day):
+    """day(YYYYMMDD) 정규장 공식 (종가, 등락률%) — 야후 KRX 일봉"""
+    bars = krx_daily(sym) or []
+    for i, (a, c) in enumerate(bars):
+        if a == day and i > 0 and bars[i - 1][1]:
+            return c, (c / bars[i - 1][1] - 1) * 100
+    return None, None
+
+
+def _trade_days():
+    bars = krx_daily("005930.KS") or []
+    return [a for a, _ in bars]
+
+
+def _latest_day():
+    """지금 기준 '최근 거래일': 평일 9:00 이후면 오늘, 아니면 마지막으로 마감한 날"""
+    n = dt.datetime.now(KST)
+    today = n.strftime("%Y%m%d")
+    if n.weekday() < 5 and n.hour * 60 + n.minute >= 540:
+        return today
+    days = _trade_days()
+    return days[-1] if days else None
+
+
+def _build_snapshot(day, cands):
+    """cands: [{code,name,market,...,tradeValue}] 후보 → 공식 등락률로 다시 순위를 매겨 상위 100"""
+    syms = [_sym(r) for r in cands]
+    got = dict(zip(syms, _pool.map(lambda x: _official_chg(x, day), syms)))
+    ind = kr_ind_map()
+    rows = []
+    for r in cands:
+        c, pct = got.get(_sym(r)) or (None, None)
+        if pct is None:
+            continue
+        rows.append({"code": r["code"], "name": r["name"], "market": r["market"], "symbol": _sym(r),
+                     "price": c, "chgPct": round(pct, 2), "tradeValue": r.get("tradeValue"), "mcap": r.get("mcap"),
+                     "ind": ind.get(r["code"])})
+    rows.sort(key=lambda x: x["chgPct"], reverse=True)
+    for i, x in enumerate(rows[:100]):
+        x["rank"] = i + 1
+    return {"date": day, "rows": rows[:100], "at": int(time.time())}
+
+
+def _fchart_closes(code):
+    try:
+        raw = urllib.request.urlopen(urllib.request.Request(
+            f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count=4&requestType=0",
+            headers={"User-Agent": UA}), timeout=10).read().decode("euc-kr", "replace")
+    except Exception:  # noqa: BLE001
+        return []
+    return [(a, float(c), float(v)) for a, c, v in re.findall(r'data="(\d{8})\|[^|]*\|[^|]*\|[^|]*\|([\d.]+)\|(\d+)"', raw)]
+
+
+def _chg_job():
+    """마감한 거래일의 기록이 없으면 만들고, 그 전 거래일 기록도 없으면 한 번 거슬러 만들어 둠"""
+    try:
+        n = dt.datetime.now(KST)
+        if n.weekday() < 5 and 540 <= n.hour * 60 + n.minute < 960:
+            return  # 정규장 중 ~ 16:00(야후 종가 반영 전)엔 기다림
+        days = _trade_days()
+        if len(days) < 3:
+            return
+        d0, d1 = days[-1], days[-2]
+        mr = _kr_market_rows()
+        if not mr:
+            return
+        pool = [r for r in mr["rows"] if r["price"] > 0 and r["volume"] > 0]
+        try:
+            nd = (get_json("https://polling.finance.naver.com/api/realtime/domestic/stock/005930")["datas"][0]
+                  .get("localTradedAt") or "")[:10].replace("-", "")
+        except Exception:  # noqa: BLE001
+            nd = ""
+        if d0 not in _chg and nd == d0:  # 네이버 전 종목 시세가 그날 것일 때만 후보로 씀
+            cands = sorted(pool, key=lambda r: r["chgPct"], reverse=True)[:250]
+            _chg[d0] = _build_snapshot(d0, cands)
+            _chg_save()
+        if d1 not in _chg:  # 처음 한 번: 전 거래일은 네이버 일봉(4일)으로 후보를 고른 뒤 공식 등락률로 계산
+            with ThreadPoolExecutor(max_workers=12) as ex:
+                bars = dict(zip([r["code"] for r in pool], ex.map(lambda r: _fchart_closes(r["code"]), pool)))
+            est = []
+            for r in pool:
+                b = {a: (c, v) for a, c, v in bars.get(r["code"]) or []}
+                i = days.index(d1)
+                prev = b.get(days[i - 1]) if i > 0 else None
+                cur = b.get(d1)
+                if prev and cur and prev[0] and cur[1] > 0:
+                    est.append({**r, "_pct": cur[0] / prev[0] - 1, "tradeValue": cur[0] * cur[1] / 1e6})  # 백만원(어림)
+            cands = sorted(est, key=lambda r: r["_pct"], reverse=True)[:250]
+            _chg[d1] = _build_snapshot(d1, cands)
+            _chg_save()
+    finally:
+        _chg_busy.clear()
+
+
+def chg_job_kick():
+    if not _chg_busy.is_set():
+        _chg_busy.set()
+        threading.Thread(target=_chg_job, daemon=True).start()
+
+
+def kr_chg100(base=None):
+    """base 날의 등락률 상위 100 과 그다음 거래일 등락률 비교"""
+    chg_job_kick()
+    dates = sorted(_chg, reverse=True)
+    T = _latest_day()
+    if not base or base not in _chg:
+        base = next((d for d in dates if T and d < T), None)
+    if not base:
+        return {"dates": dates, "base": None, "rows": [], "building": True, "fetchedAt": int(time.time())}
+    days = _trade_days()
+    nxt = next((d for d in days if d > base), None)
+    n = dt.datetime.now(KST)
+    live = nxt is None and T and T > base and n.weekday() < 5 and 540 <= n.hour * 60 + n.minute
+    if live:
+        nxt = T
+    snap = _chg[base]
+    rows = [dict(r) for r in snap["rows"]]
+    mr = {}
+    if nxt == n.strftime("%Y%m%d") and n.weekday() < 5 and 540 <= n.hour * 60 + n.minute < 960:
+        d = cached(("kr_market_rows",), 60, _kr_market_rows)  # 오늘 정규장 중엔 네이버 실시간
+        mr = {r["code"]: r for r in (d or {}).get("rows", [])}
+    if nxt:
+        got = dict(zip([r["symbol"] for r in rows], _pool.map(lambda r: _official_chg(r["symbol"], nxt), rows)))
+        for r in rows:
+            c, pct = got.get(r["symbol"]) or (None, None)
+            if pct is None and r["code"] in mr:
+                c, pct = mr[r["code"]]["price"], mr[r["code"]]["chgPct"]
+                r["live"] = True
+            r["next"] = None if pct is None else {"price": c, "chgPct": round(pct, 2)}
+    # 2일 전(기준일 바로 앞 거래일) 정규장 종가·등락률
+    pday = next((d for d in reversed(days) if d < base), None)
+    if pday:
+        got2 = dict(zip([r["symbol"] for r in rows], _pool.map(lambda r: _official_chg(r["symbol"], pday), rows)))
+        for r in rows:
+            c, pct = got2.get(r["symbol"]) or (None, None)
+            r["prev2"] = None if pct is None else {"price": c, "chgPct": round(pct, 2)}
+    rows = _with_streak(rows)
+    # 연속 상승은 '가장 최근 거래일까지' 기준 — _streak 은 오늘 장중 등락만 따로 받음
+    for r in rows:
+        if r.get("next") and r.get("live"):
+            r["streak"] = _streak(r["code"], r["next"]["chgPct"])
+    nx = [r["next"]["chgPct"] for r in rows if r.get("next")]
+    summ = {"n": len(nx), "up": sum(1 for v in nx if v > 0), "down": sum(1 for v in nx if v < 0),
+            "avg": round(sum(nx) / len(nx), 2) if nx else None,
+            "baseAvg": round(sum(r["chgPct"] for r in rows) / len(rows), 2) if rows else None}
+    return {"dates": dates, "base": base, "prev2": pday, "next": nxt, "nextLive": bool(mr), "rows": rows, "summary": summ,
+            "building": _chg_busy.is_set(), "fetchedAt": int(time.time())}
 
 
 # ───────── 장중 수급 맥박: 코스피·코스닥 외국인/기관/개인 순매수(억원) + 코스피200 선물 가격·투자자(계약) ─────────
@@ -2012,6 +2230,9 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/api/kr/nxt":
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:300]
                 return self._json(kr_nxt_universe(codes))
+            if u.path == "/api/kr/chg100":
+                b = qs.get("date", [""])[0]
+                return self._json(kr_chg100(b if re.fullmatch(r"\d{8}", b or "") else None))
             if u.path == "/api/kr/chg-top":
                 return self._json(kr_chg_top(qs.get("market", ["all"])[0]))
             if u.path == "/api/kr/inv-rank":
@@ -2079,6 +2300,12 @@ def main():
     except (AttributeError, ValueError):
         pass
     srv = ThreadingHTTPServer(("0.0.0.0" if LAN else "127.0.0.1", PORT), Handler)
+
+    def chg_loop():  # 등락률 100위 기록: 10분마다 확인
+        while True:
+            chg_job_kick()
+            time.sleep(600)
+    threading.Thread(target=chg_loop, daemon=True).start()
     url = f"http://localhost:{PORT}"
     print(f"주가 레이더 실행 중 → {url}  (종료: Ctrl+C)")
     if LAN:
