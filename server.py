@@ -171,7 +171,7 @@ def fetch_chart(symbol, rng="2y", interval="1d"):
 
 
 # 기간별 차트: (범위, 봉 간격)
-PERIODS = {"1d": ("1d", "5m"), "5d": ("5d", "30m"), "5y": ("5y", "1wk"), "10y": ("10y", "1mo")}
+PERIODS = {"1d": ("1d", "5m"), "5d": ("5d", "30m"), "6mo": ("6mo", "1d"), "1mi": ("2d", "1m"), "5y": ("5y", "1wk"), "10y": ("10y", "1mo")}
 
 
 # ───────── 네이버: 국내 유니버스 / 투자자 동향 ─────────
@@ -587,6 +587,19 @@ def _with_prev_days(rows):
 
 def kr_chg_top(market="all"):
     return _kr_rank("chgPct", market)
+
+
+def kr_finder_pool(market="all", n=200):
+    """자동관심종목찾기 후보: 거래가 충분한 종목(거래량 하위 30% 제외, 거래대금 30억 이상)을 거래대금 순으로 n개"""
+    d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    if not d:
+        return {"error": "종목을 불러오지 못했습니다"}
+    pool = [r for r in d["rows"] if r["volume"] > 0 and r["price"] > 0
+            and (market not in ("KOSPI", "KOSDAQ") or r["market"] == market)]
+    pool = [r for r in _drop_low_volume(pool) if r["tradeValue"] >= 3000]
+    ind = kr_ind_map()
+    rows = [{**r, "ind": ind.get(r["code"])} for r in sorted(pool, key=lambda r: r["tradeValue"], reverse=True)[:n]]
+    return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"]}
 
 
 def kr_watch_rank(codes, market="all"):
@@ -2243,6 +2256,8 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/api/kr/chg100":
                 b = qs.get("date", [""])[0]
                 return self._json(kr_chg100(b if re.fullmatch(r"\d{8}", b or "") else None))
+            if u.path == "/api/kr/finder":
+                return self._json(kr_finder_pool(qs.get("market", ["all"])[0]))
             if u.path == "/api/kr/chg-top":
                 return self._json(kr_chg_top(qs.get("market", ["all"])[0]))
             if u.path == "/api/kr/inv-rank":
@@ -2252,6 +2267,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(kr_frgn_top())
             if u.path == "/api/kr/foreign-rank":
                 return self._json(kr_foreign_rank())
+            if u.path == "/api/kr/tick":  # 30초봉용 실시간 현재가 (3초 캐시)
+                codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:50]
+                return self._json(cached(("kr_tick", ",".join(codes)), 3, lambda: _kr_quote(codes)))
             if u.path == "/api/kr/quote":
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:200]
                 return self._json(kr_quote(codes))
