@@ -318,7 +318,7 @@ tbody tr.click:hover{background:var(--sunk)}
 @keyframes sigPulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.55)}50%{box-shadow:0 0 0 5px rgba(220,38,38,0)}}
 .whold{margin-left:4px;vertical-align:1px;border:1px solid var(--teal);background:var(--teal-soft);color:var(--teal-2);border-radius:999px;font-size:11px;font-weight:700;padding:2px 8px;min-height:22px;cursor:pointer;white-space:nowrap}
 .whold:hover{background:var(--teal);color:#fff}
-.whold[disabled]{border-color:var(--line-2);background:var(--sunk);color:var(--ink-3);cursor:default}
+.whold[disabled]{border-color:#eab308;background:#fef08a;color:#854d0e;cursor:default}
 .hmkt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--sunk);margin-bottom:12px;font-size:13px;line-height:1.55}
 .hmkt b.sc{font-size:14px}
 .hmkt .lead{display:flex;flex-wrap:wrap;gap:6px 14px;width:100%;font-size:12px;color:var(--ink-3)}
@@ -1001,7 +1001,9 @@ for(const s of Object.keys(MY_EXTRA))if(MY_FIX[s])delete MY_EXTRA[s];store.set("
 const OLD_GRP=Object.keys(MY_EXTRA).filter(s=>MY_EXTRA[s].grp==="2차전지·화학·정유");  // 묶음을 나누기 전에 들어온 종목은 다시 분류
 for(const [s,x] of Object.entries(MY_EXTRA))if(x.n)NAMES[s]=NAMES[s]||x.n;
 // 자동 분류 대신 직접 정한 묶음
-const GRP_EDIT={"083650.KQ":"원전","000720.KS":"원전","034020.KS":"원전","471800.KQ":"로봇","115500.KQ":"양자암호","356680.KQ":"양자암호","456010.KQ":"양자암호","056360.KQ":"양자암호","203650.KQ":"양자암호","065350.KQ":"초전도체","047310.KQ":"초전도체","070300.KQ":"초전도체","317120.KQ":"양자암호","018260.KS":"양자암호","131760.KQ":"양자암호","331740.KQ":"양자암호","002240.KS":"초전도체"};
+const GRP_EDIT={"083650.KQ":"원전","000720.KS":"원전","034020.KS":"원전","471800.KQ":"로봇","115500.KQ":"양자암호","356680.KQ":"양자암호","056360.KQ":"양자암호","203650.KQ":"양자암호","065350.KQ":"초전도체","047310.KQ":"초전도체","070300.KQ":"초전도체","317120.KQ":"양자암호","018260.KS":"양자암호","131760.KQ":"양자암호","331740.KQ":"양자암호","002240.KS":"초전도체","053450.KQ":"AI안경","418420.KQ":"AI안경","452430.KQ":"AI안경","190510.KQ":"AI안경","085670.KQ":"AI안경","263860.KQ":"AI안경보안","042510.KQ":"AI안경보안","456010.KQ":"AI안경보안","192250.KQ":"AI안경보안","488280.KQ":"AI안경보안"};
+// 직접 정한 묶음이 바뀌면(이름 변경 등) 이 브라우저에 저장된 묶음 이름도 맞춤
+for(const s of Object.keys(MY_EXTRA))if(GRP_EDIT[s]&&MY_EXTRA[s].grp!==GRP_EDIT[s])MY_EXTRA[s].grp=GRP_EDIT[s];store.set("myExtra",MY_EXTRA);
 const grpOf=s=>GRP_EDIT[s]?GRP_EDIT[s]:MY_FIX[s]?MY_FIX[s].grp:MY_EXTRA[s]?MY_EXTRA[s].grp:null;
 const MEMO_OTHER={NVDA:"AI용 GPU 반도체 설계 1위",AAPL:"아이폰·맥·앱스토어 서비스",TSLA:"전기차·자율주행·에너지저장"};
 // 직접 추가한 종목(묶음은 그대로 둠)의 특징 문구만 고쳐 쓰기 — 자동으로 붙은 특징보다 우선
@@ -1011,6 +1013,8 @@ const GRP_BASE=[...new Set(MY_WATCH.map(x=>x[4]))];
 GRP_BASE.splice(GRP_BASE.indexOf("전력·원전·전선")+1,0,"원전");
 GRP_BASE.splice(GRP_BASE.indexOf("로봇")+1,0,"양자암호");
 GRP_BASE.splice(GRP_BASE.indexOf("양자암호")+1,0,"초전도체");
+GRP_BASE.splice(GRP_BASE.indexOf("초전도체")+1,0,"AI안경");
+GRP_BASE.splice(GRP_BASE.indexOf("AI안경")+1,0,"AI안경보안");
 const grpOrder=()=>[...GRP_BASE,...Object.values(MY_EXTRA).sort((a,b)=>a.t-b.t).map(x=>x.grp).filter((g,i,a)=>!GRP_BASE.includes(g)&&a.indexOf(g)===i)];
 const MY_IDX=Object.fromEntries(MY_WATCH.map((x,i)=>[x[0],i]));
 function sortWatch(){const go=grpOrder(),key=w=>{const g=grpOf(w.s),gi=g?go.indexOf(g):1e6;return [gi<0?1e6:gi,MY_IDX[w.s]??(1e4+(MY_EXTRA[w.s]?.t||0)/1e9)];};
@@ -2287,7 +2291,7 @@ document.getElementById("watchBody").addEventListener("change",e=>{const t=e.tar
 const jumpInp=document.getElementById("jumpInput"),jumpBox=document.getElementById("jumpList");
 let jumpRows=[],jumpOn=-1;
 // 섹터를 다르게 부르는 말 → 묶음 이름에 들어 있는 말
-const GRP_ALIAS={배터리:"2차전지",이차전지:"2차전지",제약:"바이오",헬스케어:"바이오",의료:"바이오",원자력:"원전",전기:"전력",방위산업:"방산",우주:"항공",양자컴퓨터:"양자",양자컴퓨팅:"양자",은행:"금융",보험:"금융",증권:"금융",소프트웨어:"it",인터넷:"it",에너지:"정유",석유:"정유",전기차:"자동차",엔터테인먼트:"엔터",pcb:"기판"};
+const GRP_ALIAS={사이버보안:"ai안경보안",정보보안:"ai안경보안",스마트안경:"ai안경",스마트글라스:"ai안경",ar안경:"ai안경",안경:"ai안경",배터리:"2차전지",이차전지:"2차전지",제약:"바이오",헬스케어:"바이오",의료:"바이오",원자력:"원전",전기:"전력",방위산업:"방산",우주:"항공",양자컴퓨터:"양자",양자컴퓨팅:"양자",은행:"금융",보험:"금융",증권:"금융",소프트웨어:"it",인터넷:"it",에너지:"정유",석유:"정유",전기차:"자동차",엔터테인먼트:"엔터",pcb:"기판"};
 // 섹터 이름이 얼마나 맞는지: 0 이름 전체 · 1 낱말 하나 · 2 낱말 앞부분 · 3 일부 포함 · -1 아님 ("로봇주", "로봇 섹터"도 인식)
 function grpScore(g,ql){const G=g.toLowerCase(),flat=G.replace(/\s+/g,""),tk=G.split(/[·\s(),]+/).filter(Boolean).flatMap(t=>[t,t.replace(/주$/,"")]),base=ql.replace(/(관련주|섹터|종목|묶음|업종|주)$/,"")||ql;let b=-1;
   for(const x of new Set([ql,base,GRP_ALIAS[ql],GRP_ALIAS[base]].filter(Boolean))){const v=flat===x?0:tk.includes(x)?1:tk.some(t=>t.startsWith(x))?2:flat.includes(x)?3:-1;if(v>=0&&(b<0||v<b))b=v;}
