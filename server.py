@@ -786,6 +786,15 @@ def _kr_quote(codes):
             code, st = x.get("itemCode"), x.get("marketStatus")
             seen_over.append((code, x.get("overMarketPriceInfo")))
             out[code] = {"price": krx, "prev": krx - diff, "status": st, "time": x.get("localTradedAt")}
+            o = x.get("overMarketPriceInfo") or {}
+            if (o.get("overMarketStatus") == "OPEN" and num(o.get("overPrice"))
+                    and o.get("tradingSessionType") in ("PRE_MARKET", "AFTER_MARKET")):
+                # NXT 아침장(08:00~08:50)·저녁장(15:30~20:00)이 열려 있으면 그 실시간 가격도 함께
+                pre = o["tradingSessionType"] == "PRE_MARKET"
+                base = krx if pre else krx - diff  # 등락률 기준: 전날 정규장 종가
+                out[code]["nxt"] = {"price": num(o["overPrice"]), "session": "pre" if pre else "after",
+                                    "time": o.get("localTradedAt"),
+                                    "chgPct": (num(o["overPrice"]) / base - 1) * 100 if base else 0}
             if st != "OPEN" and not kr_settling():
                 closed[code] = code + (".KQ" if (x.get("stockExchangeType") or {}).get("code") == "KQ" else ".KS")
     for code in codes:  # 네이버 연결이 끊겨도 마지막 종가는 유지
