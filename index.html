@@ -370,6 +370,8 @@ tr.hsold td{opacity:.6}
 #urgModal .ui{border-radius:12px;padding:12px 14px;display:grid;gap:6px;border:1px solid var(--line)}
 #urgModal .ui.sell{background:var(--up-soft);border-color:var(--up)}#urgModal .ui.buy{background:var(--teal-soft);border-color:var(--teal)}#urgModal .ui.mkt{background:var(--sunk);border-color:#dc2626}
 #urgModal .ui h4{margin:0;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#whyModal .wfeat{display:grid;gap:3px;background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:13px;line-height:1.5}
+#whyModal .wfeat:empty{display:none}#whyModal .wfeat .h{font-weight:800;font-size:12.5px;color:var(--ink-2)}
 .rkwhy.rkdn{border-color:#93c5fd;color:#2563eb}
 .rkwhy{display:inline-block;margin-left:6px;padding:0 8px;border-radius:6px;font-size:11.5px;font-weight:800;line-height:20px;border:1px solid #fca5a5;background:#fff;color:#dc2626;cursor:pointer;vertical-align:1px;white-space:nowrap}
 .rkwhy:hover{background:#dc2626;color:#fff}
@@ -887,7 +889,7 @@ tr.tgflash td{background:rgba(220,38,38,.12);transition:background .2s}
 <div class="toast" id="toast"></div>
 <div class="modal" id="recModal" hidden><div class="box" role="alertdialog" aria-modal="true" aria-labelledby="recTitle"><h3 id="recTitle">⭐ 추천종목 알림<span class="sub" id="recCnt" style="font-weight:600"></span><button class="btn sm" id="recExpand">펼치기</button><button class="x xbig" id="recClose" aria-label="추천종목 알림 닫기">✕ 닫기</button></h3><div id="recBody"></div></div></div>
 <div class="modal" id="flowModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="flowTitle"><h3 id="flowTitle"><span id="flowName">수급</span><button class="x xbig" id="flowClose" aria-label="수급 창 닫기">✕ 닫기</button></h3><div id="flowBody"></div></div></div>
-<div class="modal" id="whyModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="whyTitle"><h3 id="whyTitle"><span id="whyName">상승 이유</span><button class="x xbig" id="whyClose" aria-label="상승 이유 창 닫기">✕ 닫기</button></h3><div id="whyBody"></div></div></div>
+<div class="modal" id="whyModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="whyTitle"><h3 id="whyTitle"><span id="whyName">상승 이유</span><button class="x xbig" id="whyClose" aria-label="상승 이유 창 닫기">✕ 닫기</button></h3><div id="whyFeat" class="wfeat"></div><div id="whyBody"></div></div></div>
 <div class="modal" id="urgModal" hidden><div class="box" role="alertdialog" aria-modal="true" aria-labelledby="urgTitle"><h3 id="urgTitle">🚨 긴급 알림<button class="x xbig" id="urgClose" aria-label="긴급 알림 닫기">✕ 닫기</button></h3><div id="urgBody"></div></div></div>
 <div class="modal" id="holdModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="hmTitle"><h3 id="hmTitle">보유종목 매도 타이밍 알림<button class="x xbig" id="hmClose" aria-label="알림 닫기">✕ 닫기</button></h3><div id="hmBody"></div></div></div>
 <div class="modal" id="rankModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="irTitle"><h3 id="irTitle">순위<button class="x" id="irClose" aria-label="닫기">×</button></h3><div id="irBody"></div></div></div>
@@ -1946,10 +1948,19 @@ function makeRank(pre,url,what,cells){
   return R;
 }
 /* 등락률 순위 '상승이유': 최근 뉴스·공시에서 근거를 골라 요약. 창은 ✕를 눌러야만 닫힘 */
+/* 이유 팝업 맨 위: 종목 특징 한두 줄 (네이버 기업정보 요약 + 업종) */
+async function whyFeat(s){const F=document.getElementById("whyFeat");F.dataset.s=s;
+  if(!isKR(s)){F.innerHTML="";return;}
+  F.innerHTML=`<span class="h">🏢 종목 특징</span><span class="muted">불러오는 중…</span>`;
+  let b=null;try{b=await api("/api/kr/brief?code="+codeOf(s));}catch{}
+  if(F.dataset.s!==s)return;
+  const cut=t=>{t=t.replace(/\s+/g," ").trim().replace(/^(동사|당사)(는|의)\s*/,"");return t.length>75?t.slice(0,75).replace(/[,\s][^,\s]*$/,"")+"…":t;};
+  const L=(b&&b.summary||[]).filter(Boolean).slice(0,2).map(cut),sec=b&&(b.wics||b.sector);
+  F.innerHTML=L.length||sec?`<span class="h">🏢 종목 특징${sec?` <span class="tagc">${esc(sec)}</span>`:""}</span>${L.map(t=>`<span>· ${esc(t)}</span>`).join("")}`:`<span class="h">🏢 종목 특징</span><span class="muted">기업 정보를 찾지 못했습니다.</span>`;}
 async function showWhy(s){const rows=[...(typeof c1Rows==="function"?c1Rows():[]),...Object.values(SPK),...RANKS.filter(x=>x.pre==="cr"||x.pre==="wr").flatMap(x=>x.data&&x.data.rows||[])].filter((x,i,a)=>a.findIndex(y=>y.symbol===x.symbol)===i),r=rows.find(x=>x.symbol===s)||{},n=nameOf(s,r.name);
   const M=document.getElementById("whyModal"),B=document.getElementById("whyBody");
   document.getElementById("whyName").textContent=`📈 ${n} 상승 이유`;
-  B.innerHTML=`<p class="muted">최근 뉴스·공시를 찾아보고 있습니다…</p>`;M.hidden=false;
+  B.innerHTML=`<p class="muted">최근 뉴스·공시를 찾아보고 있습니다…</p>`;M.hidden=false;whyFeat(s);
   let j;try{j=await api(`/api/kr/rise-why?code=${codeOf(s)}&name=${encodeURIComponent(n)}`);}catch{j={items:[],cats:[]};}
   if(M.hidden||document.getElementById("whyName").textContent!==`📈 ${n} 상승 이유`)return;
   const it=j.items||[],best=it[0],cat=(j.cats||[]).join(" · ");
@@ -2989,7 +3000,7 @@ function nxRowOf(s,ses){const D=NXS.data;if(!D)return null;const c=codeOf(s),ord
 async function showMove(s,ses){const hit=nxRowOf(s,ses);if(!hit){showWhy(s);return;}
   const {r}=hit;ses=hit.ses;const n=nameOf(s,r.name),down=(r.jump!=null&&ses==="after"&&Math.abs(r.jump)>=Math.abs(r.chgPct)?r.jump:r.chgPct)<0;
   const M=document.getElementById("whyModal"),B=document.getElementById("whyBody"),T=`${down?"📉":"📈"} ${n} 변동 이유`;
-  document.getElementById("whyName").textContent=T;B.innerHTML=`<p class="muted">최근 뉴스·공시에서 ${down?"하락":"상승"} 근거를 찾고 있습니다…</p>`;M.hidden=false;
+  document.getElementById("whyName").textContent=T;B.innerHTML=`<p class="muted">최근 뉴스·공시에서 ${down?"하락":"상승"} 근거를 찾고 있습니다…</p>`;M.hidden=false;whyFeat(s);
   let j;try{j=await api(`/api/kr/rise-why?code=${r.code}&name=${encodeURIComponent(n)}${down?"&dir=down":""}`);}catch{j={items:[],cats:[]};}
   if(M.hidden||document.getElementById("whyName").textContent!==T)return;
   const it=j.items||[],best=j.noReason?null:it[0],cat=(j.cats||[]).join(" · "),sesN=ses==="pre"?"아침 NXT":"저녁 NXT",dirW=down?"하락":"상승";
@@ -3011,7 +3022,7 @@ async function showMove(s,ses){const hit=nxRowOf(s,ses);if(!hit){showWhy(s);retu
 const c1Rows=()=>(typeof C1!=="undefined"&&C1.data&&view==="chg100"?C1.data.rows:[]).filter(r=>r.next).map(r=>({...r,price:r.next.price,chgPct:r.next.chgPct}));
 async function showDrop(s){const rows=[...c1Rows(),...RANKS.filter(x=>x.pre==="cr"||x.pre==="wr").flatMap(x=>x.data&&x.data.rows||[])],r=rows.find(x=>x.symbol===s)||{},n=nameOf(s,r.name),T=`📉 ${n} 하락 이유`;
   const M=document.getElementById("whyModal"),B=document.getElementById("whyBody");
-  document.getElementById("whyName").textContent=T;B.innerHTML=`<p class="muted">최근 뉴스·공시에서 하락 근거를 찾고 있습니다…</p>`;M.hidden=false;
+  document.getElementById("whyName").textContent=T;B.innerHTML=`<p class="muted">최근 뉴스·공시에서 하락 근거를 찾고 있습니다…</p>`;M.hidden=false;whyFeat(s);
   let j;try{j=await api(`/api/kr/rise-why?code=${codeOf(s)}&name=${encodeURIComponent(n)}&dir=down`);}catch{j={items:[],cats:[]};}
   if(M.hidden||document.getElementById("whyName").textContent!==T)return;
   const it=j.items||[],best=j.noReason?null:it[0],cat=(j.cats||[]).join(" · "),limit=r.chgPct<=-29.5;
