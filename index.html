@@ -790,10 +790,10 @@ tr.tgflash td{background:rgba(220,38,38,.12);transition:background .2s}
   <div class="card" id="rankCard"><div class="ch"><h2 id="rankTitle">오늘의 실시간 순위 100</h2><span class="sub" id="tvSub">코스피·코스닥 · 1분마다 갱신</span><span class="sub" id="vrSub" hidden>코스피·코스닥 · 1분마다 갱신</span><span class="sub" id="crSub" hidden>코스피·코스닥 · 1분마다 갱신</span><span class="sub" id="wrSub" hidden>관심종목 · 1분마다 갱신</span><span class="sub" id="nxSub" hidden>넥스트레이드 · 1분마다 갱신</span>
     <div class="seg" id="rankPick" role="group" aria-label="순위 기준"><button data-rk="tv" aria-pressed="true">거래대금</button><button data-rk="vr" aria-pressed="false">거래량</button><button data-rk="cr" aria-pressed="false">등락률</button><button data-rk="wr" aria-pressed="false">관심종목 등락률</button></div>
     <button class="btn ghost sm" id="tvReload">새로고침</button><button class="btn ghost sm" id="vrReload" hidden>새로고침</button><button class="btn ghost sm" id="crReload" hidden>새로고침</button><button class="btn ghost sm" id="wrReload" hidden>새로고침</button><button class="btn ghost sm" id="nxReload" hidden>새로고침</button>
-    <div class="nxbar" id="nxPick" role="group" aria-label="NXT 아침·저녁장 등락률">
-      <div class="nxg"><span class="nxl">순위100</span><button data-nx="top:pre:up">아침 NXT 상승률</button><button data-nx="top:pre:down">아침 NXT 하락률</button><button data-nx="top:after:up">저녁 NXT 상승률</button><button data-nx="top:after:down">저녁 NXT 하락률</button></div>
-      <div class="nxg"><span class="nxl">관심종목</span><button data-nx="watch:pre:up">아침 NXT 상승률</button><button data-nx="watch:pre:down">아침 NXT 하락률</button><button data-nx="watch:after:up">저녁 NXT 상승률</button><button data-nx="watch:after:down">저녁 NXT 하락률</button></div>
-      <div class="nxg"><span class="nxl hold">보유종목</span><button data-nx="hold:pre:up">아침 NXT 상승률</button><button data-nx="hold:pre:down">아침 NXT 하락률</button><button data-nx="hold:after:up">저녁 NXT 상승률</button><button data-nx="hold:after:down">저녁 NXT 하락률</button></div>
+    <div class="nxbar" id="nxPick" role="group" aria-label="NEXT 아침·저녁장 등락률">
+      <div class="nxg"><span class="nxl">순위100</span><button data-nx="top:pre:up">아침 NEXT 상승률</button><button data-nx="top:pre:down">아침 NEXT 하락률</button><button data-nx="top:after:up">저녁 NEXT 상승률</button><button data-nx="top:after:down">저녁 NEXT 하락률</button></div>
+      <div class="nxg"><span class="nxl">관심종목</span><button data-nx="watch:pre:up">아침 NEXT 상승률</button><button data-nx="watch:pre:down">아침 NEXT 하락률</button><button data-nx="watch:after:up">저녁 NEXT 상승률</button><button data-nx="watch:after:down">저녁 NEXT 하락률</button></div>
+      <div class="nxg"><span class="nxl hold">보유종목</span><button data-nx="hold:pre:up">아침 NEXT 상승률</button><button data-nx="hold:pre:down">아침 NEXT 하락률</button><button data-nx="hold:after:up">저녁 NEXT 상승률</button><button data-nx="hold:after:down">저녁 NEXT 하락률</button></div>
     </div></div>
     <div class="cb" data-rank="tv"><div class="perbar" id="tvMkt" role="group" aria-label="시장 선택" style="margin-bottom:10px"><button data-tm="all">전체</button><button data-tm="KOSPI">코스피</button><button data-tm="KOSDAQ">코스닥</button></div>
     <div class="tw" style="max-height:560px;overflow:auto"><table class="grptbl"><thead><tr><th class="l">#</th><th class="l">종목</th><th class="l">등락 그래프</th><th class="pdh">2일전 등락률</th><th class="pdh">1일전 등락률</th><th>등락률</th><th>현재가</th><th>거래대금</th><th>시가총액</th><th></th></tr></thead><tbody id="tvBody"><tr><td colspan="10" class="empty">거래대금 순위를 불러오고 있습니다…</td></tr></tbody></table></div>
@@ -808,8 +808,8 @@ tr.tgflash td{background:rgba(220,38,38,.12);transition:background .2s}
     <div class="tw" style="max-height:560px;overflow:auto"><table class="grptbl"><thead><tr><th class="l">#</th><th class="l">종목</th><th class="l">등락 그래프</th><th class="pdh">2일전 등락률</th><th class="pdh">1일전 등락률</th><th>등락률</th><th>현재가</th><th>거래대금</th><th>시가총액</th><th></th></tr></thead><tbody id="wrBody"><tr><td colspan="10" class="empty">관심종목 등락률을 불러오고 있습니다…</td></tr></tbody></table></div>
     <p class="sub" style="margin:10px 0 0">내 관심종목(국내)을 오늘 많이 오른 순서로 보여줍니다. 미국 종목은 빠집니다. 등락 그래프의 양 끝은 ±<span id="wrScale">5</span>%입니다.</p></div>
     <div class="cb" data-rank="nx" hidden><div id="nxHead" class="nxhead"></div>
-    <div class="tw" style="max-height:560px;overflow:auto"><table class="grptbl"><thead><tr><th class="l">#</th><th class="l">종목</th><th class="l">등락 그래프</th><th>NXT 가격</th><th>정규장 종가</th><th>NXT 등락률</th><th id="nxCol">시작가 등락률</th><th>NXT 거래대금</th><th></th></tr></thead><tbody id="nxBody"><tr><td colspan="9" class="empty">NXT 시세를 불러오고 있습니다…</td></tr></tbody></table></div>
-    <p class="sub" style="margin:10px 0 0">넥스트레이드(NXT) 아침장(08:00~08:50)은 <b>전날 정규장 종가</b>, 저녁장(15:30~20:00)은 <b>오늘 정규장 종가</b> 대비 등락률입니다. NXT에서 거래되지 않는 종목은 빠집니다. 🚨 긴급 알림: 아침장 시작과 동시에 ±5% 이상, 저녁장 2분 새 ±2% 이상 급변하면 팝업으로 알려드립니다 (보유종목 화면의 '긴급 알림'이 켜져 있어야 함). 등락 그래프의 양 끝은 ±<span id="nxScale">5</span>%입니다.</p></div>
+    <div class="tw" style="max-height:560px;overflow:auto"><table class="grptbl"><thead><tr><th class="l">#</th><th class="l">종목</th><th class="l">등락 그래프</th><th>NEXT 가격</th><th>정규장 종가</th><th>NEXT 등락률</th><th id="nxCol">시작가 등락률</th><th>NEXT 거래대금</th><th></th></tr></thead><tbody id="nxBody"><tr><td colspan="9" class="empty">NEXT 시세를 불러오고 있습니다…</td></tr></tbody></table></div>
+    <p class="sub" style="margin:10px 0 0">넥스트레이드(NEXT) 아침장(08:00~08:50)은 <b>전날 정규장 종가</b>, 저녁장(15:30~20:00)은 <b>오늘 정규장 종가</b> 대비 등락률입니다. NEXT에서 거래되지 않는 종목은 빠집니다. 🚨 긴급 알림: 아침장 시작과 동시에 ±5% 이상, 저녁장 2분 새 ±2% 이상 급변하면 팝업으로 알려드립니다 (보유종목 화면의 '긴급 알림'이 켜져 있어야 함). 등락 그래프의 양 끝은 ±<span id="nxScale">5</span>%입니다.</p></div>
   </div>
 </section>
 <section data-view="chg100" class="content" style="padding:0" hidden>
@@ -2210,7 +2210,7 @@ function renderWatch(){
   tb.innerHTML=watch.map((w,i)=>grpHead(w)+(()=>{const d=wdata[w.s];
     if(!d)return `<tr><td class="l">${wName(w.s)}${wdelBtn(w.s)}</td><td colspan="9" class="l muted">불러오는 중…</td></tr>`;
     if(d.error)return `<tr><td class="l">${wName(w.s)}${briefBtn(w.s)}${rankBtns(w.s)}${wdelBtn(w.s)}${memoOf(w.s)}</td>${(q=>q?`<td class="num">${fmtP(q.price,w.s)}</td><td class="num ${cls(q.chg)}">${fmtPct(q.chg)}</td><td class="l muted" title="${esc(d.error)}">분석 불가</td>`:`<td colspan="3" class="l muted">${esc(d.error)}</td>`)(nxOnly(w.s))}<td>${buyCell(w,i)}</td>${lowCell(d,w.s)}<td class="num muted">-</td><td class="num muted">-</td><td><input class="tg" data-tg="sell" data-i="${i}" inputmode="decimal" value="${w.sell??""}" placeholder="-" aria-label="내 목표 매도가"></td><td>${delCell(w,i)}</td></tr>`;
-    return `<tr class="click" data-an="${w.s}"><td class="l">${wName(w.s,d)}${briefBtn(w.s)}${rankBtns(w.s)}${wdelBtn(w.s)}${memoOf(w.s)}</td><td class="num${nearBuy(w,d)?" nearbuy":""}"${nearBuy(w,d)?` title="내 목표 매수가 ${fmtP(w.buy,w.s)}까지 ${d.price<=w.buy?"도달":fmtPct(w.buy/d.price-1)} (${NEAR_PCT}% 이내)"`:""}>${fmtP(d.price,w.s)}${d.nx&&d.nx.nxt?`<div class="cd" style="color:#7c3aed;font-weight:700">NXT ${d.nx.nxt.session==="pre"?"아침장":"저녁장"}</div>`:d.nx&&d.nx.status!=="OPEN"&&d.nx.nxtPrev?`<div class="cd" title="마지막 NXT 저녁장 종가">NXT 종가 ${+d.nx.nxtPrev.date.slice(4,6)}/${+d.nx.nxtPrev.date.slice(6,8)}</div>`:""}</td><td class="num ${cls(d.chg)}">${fmtPct(d.chg)}</td><td><span class="pill ${d.level}">${LV[d.level]}</span></td>
+    return `<tr class="click" data-an="${w.s}"><td class="l">${wName(w.s,d)}${briefBtn(w.s)}${rankBtns(w.s)}${wdelBtn(w.s)}${memoOf(w.s)}</td><td class="num${nearBuy(w,d)?" nearbuy":""}"${nearBuy(w,d)?` title="내 목표 매수가 ${fmtP(w.buy,w.s)}까지 ${d.price<=w.buy?"도달":fmtPct(w.buy/d.price-1)} (${NEAR_PCT}% 이내)"`:""}>${fmtP(d.price,w.s)}${d.nx&&d.nx.nxt?`<div class="cd" style="color:#7c3aed;font-weight:700">NEXT ${d.nx.nxt.session==="pre"?"아침장":"저녁장"}</div>`:d.nx&&d.nx.status!=="OPEN"&&d.nx.nxtPrev?`<div class="cd" title="마지막 NEXT 저녁장 종가">NEXT 종가 ${+d.nx.nxtPrev.date.slice(4,6)}/${+d.nx.nxtPrev.date.slice(6,8)}</div>`:""}</td><td class="num ${cls(d.chg)}">${fmtPct(d.chg)}</td><td><span class="pill ${d.level}">${LV[d.level]}</span></td>
       <td>${buyCell(w,i)}</td>${lowCell(d,w.s)}
       <td class="num" style="color:var(--teal-2);font-weight:600">${fmtP(d.plan.e1,w.s)}</td><td class="num up" style="font-weight:600">${fmtP(d.plan.t1,w.s)}</td>
       <td><input class="tg" data-tg="sell" data-i="${i}" inputmode="decimal" value="${w.sell??""}" placeholder="-" aria-label="내 목표 매도가"></td>
@@ -2621,10 +2621,10 @@ const SEC_TIP={semi:"반도체: 나스닥 선물 약세·금리 부담으로 갭
 function kstTip(s){if(!isKR(s))return liveMarketOpen("US")?"미국 정규장 진행 중 (한국시간 23:30~06:00) — 1차 매도가에 지정가로 분할 매도":"미국 장 마감 중 — 다음 정규장(한국시간 23:30) 개장 직후 흐름 보고 대응";
   const z=zoned("Asia/Seoul");if(["Sat","Sun"].includes(z.wd))return "주말 — 월요일 아침 8:30 루틴(나스닥 선물·반도체지수·금리·환율) 확인 후 대응";const m=z.m;
   return m<540?"장 시작 전 — 9:00~9:30은 투매·추격매수 금지, 10시 이후 수급·선물 흐름 보고 실행":m<570?"지금은 9:00~9:30 변동성 구간 — 성급한 시장가 매도 피하고 9:30~10:30 외국인 수급 확인 후 실행":m<630?"9:30~10:30 수급 확인 구간 — 외국인 현·선물 방향·환율 보고 오늘 매도 여부 확정":m<870?"장중 — 반등 때 1차 매도가 부근에서 지정가 분할 매도":m<920?"14:30~15:20 종가 판단 구간 — 나스닥 선물 흐름 보고 들고 갈 물량과 정리할 물량 나누기":"장 마감 후 — 내일 아침 8:30 루틴(나스닥 선물·반도체지수·금리·환율)으로 시초가 대응 준비";}
-// 보유종목 현재가: NXT 저녁장이 끝난 뒤(평일 20:00)부터 다음 정규장 시작 전(08:59)까지는 마지막 NXT 저녁장 종가 — 주말 내내 포함
-// (금 20:00 ~ 토·일 ~ 월 08:59 = 금요일 NXT 종가). 9:00 정규장이 열리면 정규장 시세로 자동 전환.
+// 보유종목 현재가: NEXT 저녁장이 끝난 뒤(평일 20:00)부터 다음 정규장 시작 전(08:59)까지는 마지막 NEXT 저녁장 종가 — 주말 내내 포함
+// (금 20:00 ~ 토·일 ~ 월 08:59 = 금요일 NEXT 종가). 9:00 정규장이 열리면 정규장 시세로 자동 전환.
 // 등락률은 어느 때나 주식시장 기준대로 '전날 정규장 종가(기준가)' 대비. 직접 수정 기능은 없앰
-// NXT 아침장·저녁장이 열려 있으면 NXT 실시간 가격, 저녁장이 끝난 뒤~다음 정규장 전엔 마지막 NXT 저녁장 종가, 그 밖엔 정규장 시세
+// NEXT 아침장·저녁장이 열려 있으면 NEXT 실시간 가격, 저녁장이 끝난 뒤~다음 정규장 전엔 마지막 NEXT 저녁장 종가, 그 밖엔 정규장 시세
 const nxtPrevOv=d=>{const L=d&&!d.error&&d.nx&&d.nx.nxt;if(L)return {...d,price:L.price,chg:L.chgPct/100,nxtLive:L};const n=d&&!d.error&&d.nx&&d.nx.nxtPrev;return n?{...d,price:n.price,chg:n.chgPct/100,nxtPrev:n}:d;};
 const hd=h=>nxtPrevOv(wdata[h.s]);
 function holdEval(h){const d=hd(h);if(!d||d.error)return {k:"keep",label:d?.error?"분석 불가":"불러오는 중…",why:[],tips:[]};
@@ -2944,20 +2944,20 @@ async function openStrat(id,quiet){const h=hold.find(x=>x.id===+id);if(!h)return
   // 실시간: 이 종목 시세와 해외지표를 새로 받아 다시 그림
   const jobs=[loadOne(h.s),loadProf(h.s),api("/api/news?symbol="+encodeURIComponent(h.s)).then(j=>{BNEWS[h.s]=j.items||[];}).catch(()=>{})];if(isKR(h.s))jobs.push(loadPulse().catch(()=>{}));if(!USN||Date.now()/1000-(USN.fetchedAt||0)>120)jobs.push(loadUSNight());await Promise.all(jobs);
   if(stratFor===h.id&&!document.getElementById("holdModal").hidden){const bx=document.querySelector("#holdModal .box"),st=bx.scrollTop;document.getElementById("hmBody").innerHTML=stratHtml(h);bx.scrollTop=st;}}
-/* 국내 현재가: 정규장(9:00~15:30)엔 정규장(KRX) 실시간, NXT 아침장(8:00~8:50)·저녁장(15:30~20:00)이 열려 있으면 NXT 실시간,
-   저녁장이 끝난 뒤(20:00)~다음 정규장 전, 토·일에는 마지막 NXT 저녁장 종가(주말은 금요일).
+/* 국내 현재가: 정규장(9:00~15:30)엔 정규장(KRX) 실시간, NEXT 아침장(8:00~8:50)·저녁장(15:30~20:00)이 열려 있으면 NEXT 실시간,
+   저녁장이 끝난 뒤(20:00)~다음 정규장 전, 토·일에는 마지막 NEXT 저녁장 종가(주말은 금요일).
    야후 일봉 분석은 그대로 두고 마지막 가격만 이 값으로 바꿔 다시 계산 */
 var NX={},nxAt=0;
 const nxWindow=()=>{const z=zoned("Asia/Seoul");return !["Sat","Sun"].includes(z.wd)&&z.m>=470&&z.m<=1215;};  // 07:50~20:15
 async function loadNx(){const syms=[...new Set([...watch.map(w=>w.s),...hold.map(h=>h.s)])].filter(isKR);if(!syms.length)return;
   try{const j=await api("/api/kr/quote?codes="+syms.map(codeOf).join(","));NX=j.rows||{};nxAt=Date.now();}catch{return;}
   for(const s of syms){const q=NX[codeOf(s)],d=wdata[s];if(!q||!q.price||!d||d.error||!d.bars)continue;
-    // NXT 장중이면 NXT 실시간, 저녁장이 끝난 뒤~다음 정규장 전(토·일은 금요일)엔 마지막 NXT 저녁장 종가, 그 밖엔 정규장 시세
+    // NEXT 장중이면 NEXT 실시간, 저녁장이 끝난 뒤~다음 정규장 전(토·일은 금요일)엔 마지막 NEXT 저녁장 종가, 그 밖엔 정규장 시세
     const L=q.nxt&&q.nxt.price?q.nxt:q.status!=="OPEN"&&q.nxtPrev&&q.nxtPrev.price?q.nxtPrev:null,P=L?L.price:q.price,C=L?L.chgPct:q.chgPct;
     if(d.nx&&d.nx.price===q.price&&d.nx.time===q.time&&((d.nx.nxt||d.nx.nxtPrev||{}).price||0)===((L||{}).price||0)){d.nx=q;continue;}
     const nd=analyze({...d,price:P});nd.name=d.name;applyFlow(nd,FLOWMAP[s]);nd.chg=C/100;nd.nx=q;wdata[s]=nd;}}
-const nxTag=d=>{const LV=d&&!d.error&&(d.nxtLive||(d.nx&&d.nx.nxt));if(LV){const L=LV,t=L.time?new Date(L.time).toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hour12:false}):"";return `<div class="cd" style="color:#7c3aed;font-weight:700">NXT ${L.session==="pre"?"아침장":"저녁장"} 실시간${t?" · "+t:""}</div>`;}
-  if(d&&d.nxtPrev){const n=d.nxtPrev;return `<div class="cd" title="NXT 저녁장이 끝난 뒤(20:00)부터 다음 정규장 시작 전(주말 포함, 월 08:59까지)에는 마지막 NXT 저녁장 종가를 보여주고, 9:00 정규장이 열리면 정규장 시세로 바뀝니다. 등락률은 전날 정규장 종가 ${fmtP(n.base,".KS")} 대비">전날 NXT 종가 · ${+n.date.slice(4,6)}/${+n.date.slice(6,8)} 20:00</div>`;}
+const nxTag=d=>{const LV=d&&!d.error&&(d.nxtLive||(d.nx&&d.nx.nxt));if(LV){const L=LV,t=L.time?new Date(L.time).toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hour12:false}):"";return `<div class="cd" style="color:#7c3aed;font-weight:700">NEXT ${L.session==="pre"?"아침장":"저녁장"} 실시간${t?" · "+t:""}</div>`;}
+  if(d&&d.nxtPrev){const n=d.nxtPrev;return `<div class="cd" title="NEXT 저녁장이 끝난 뒤(20:00)부터 다음 정규장 시작 전(주말 포함, 월 08:59까지)에는 마지막 NEXT 저녁장 종가를 보여주고, 9:00 정규장이 열리면 정규장 시세로 바뀝니다. 등락률은 전날 정규장 종가 ${fmtP(n.base,".KS")} 대비">전날 NEXT 종가 · ${+n.date.slice(4,6)}/${+n.date.slice(6,8)} 20:00</div>`;}
   if(!d||!d.nx)return "";const q=d.nx,t=q.time?new Date(q.time):null,tt=t?t.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):"";
   const open=q.status==="OPEN",when=!open&&t?t.toLocaleDateString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric"}):tt;
   return `<div class="cd">${open?"정규장 실시간":"정규장 종가"} · ${when}</div>`;};
@@ -3001,14 +3001,14 @@ document.getElementById("urgBody").addEventListener("click",e=>{const b=e.target
 {const q=store.get("urgOpen",[]);if(q.length){urgQ=q;showUrgent(true);setTimeout(()=>{q.filter(e=>e.why&&!e.reason).forEach(e=>fillWhy(e.key,e.why));q.filter(e=>e.nx).forEach(e=>e.nx.filter(x=>!x.why).forEach(x=>typeof nxReason==="function"&&nxReason(x)));},1500);}}
 document.getElementById("urgOpt").checked=store.get("urgOpt",true);
 document.getElementById("urgOpt").onchange=e=>{store.set("urgOpt",e.target.checked);if(e.target.checked){checkUrgent();pollUrgentNews(true);}};
-/* ═════════ 넥스트레이드(NXT) 아침장·저녁장 등락률 (정규장 종가 기준) + 급변 긴급 알림 ═════════
+/* ═════════ 넥스트레이드(NEXT) 아침장·저녁장 등락률 (정규장 종가 기준) + 급변 긴급 알림 ═════════
    아침장 08:00~08:50: 시작과 동시에 ±5% 이상 → 긴급 팝업 / 저녁장 15:30~20:00: 2분 새 ±2% 이상 → 긴급 팝업 */
 const NX_PRE=5;  // 아침장 시작가 급변 기준 (%)
 let NXS={data:null,pick:store.get("nxPick","top:pre:up"),busy:false};
 const nxCodes=()=>[...new Set([...watch.filter(w=>isKR(w.s)).map(w=>codeOf(w.s)),...hold.filter(h=>h.sell==null&&isKR(h.s)).map(h=>codeOf(h.s))])];
 const nxSym=r=>r.code+(r.market==="KOSDAQ"?".KQ":".KS");
 async function loadNxt(){if(NXS.busy)return;NXS.busy=true;
-  try{NXS.data=await api("/api/kr/nxt?codes="+nxCodes().join(","));}catch{if(!NXS.data)document.getElementById("nxBody").innerHTML=`<tr><td colspan="9" class="empty">NXT 시세를 불러오지 못했습니다. '새로고침'을 눌러 보세요.</td></tr>`;}
+  try{NXS.data=await api("/api/kr/nxt?codes="+nxCodes().join(","));}catch{if(!NXS.data)document.getElementById("nxBody").innerHTML=`<tr><td colspan="9" class="empty">NEXT 시세를 불러오지 못했습니다. '새로고침'을 눌러 보세요.</td></tr>`;}
   NXS.busy=false;renderNxt();nxAlerts();}
 function renderNxt(){
   const [scope,ses,dir]=NXS.pick.split(":");
@@ -3017,21 +3017,21 @@ function renderNxt(){
   const want=scope==="top"?new Set(D.top||[]):scope==="watch"?new Set(watch.filter(w=>isKR(w.s)).map(w=>codeOf(w.s))):new Set(hold.filter(h=>h.sell==null&&isKR(h.s)).map(h=>codeOf(h.s)));
   let rows=S.rows.filter(r=>want.has(r.code));
   rows=dir==="up"?rows.filter(r=>r.chgPct>0).sort((a,b)=>b.chgPct-a.chgPct):rows.filter(r=>r.chgPct<0).sort((a,b)=>a.chgPct-b.chgPct);
-  const sName={top:"순위100",watch:"관심종목",hold:"보유종목"}[scope],sesName=ses==="pre"?"아침 NXT":"저녁 NXT",live=D.session===ses;
+  const sName={top:"순위100",watch:"관심종목",hold:"보유종목"}[scope],sesName=ses==="pre"?"아침 NEXT":"저녁 NEXT",live=D.session===ses;
   const day=S.date?`${+S.date.slice(4,6)}/${+S.date.slice(6,8)}`:"";
   document.getElementById("nxHead").innerHTML=`<b style="font-size:14px">${sName} · ${sesName} ${dir==="up"?"상승률":"하락률"}</b>${live?`<span class="nxlive">● 지금 ${ses==="pre"?"아침장":"저녁장"} 진행 중</span>`:`<span class="nxoff">${ses==="pre"?"아침장 08:00~08:50":"저녁장 15:30~20:00"} · 장 마감</span>`}<span class="sub">${day?`${day} ${ses==="pre"?"아침장":"저녁장"} 기준 · `:""}${ses==="pre"?"전날":"그날"} 정규장 종가 대비${live&&S.at?` · ${new Date(S.at*1000).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} 시세`:""}</span>`;
   document.getElementById("nxSub").textContent=`${sName} ${sesName} ${dir==="up"?"상승":"하락"} ${rows.length}종목 · ${new Date(D.fetchedAt*1000).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})} 기준 · 1분마다 갱신`;
   document.getElementById("nxCol").textContent=ses==="pre"?"시작가 등락률":"2분 변동";
   const scale=Math.max(5,Math.ceil(Math.max(0,...rows.map(r=>Math.abs(r.chgPct)))));document.getElementById("nxScale").textContent=scale;
   const B=document.getElementById("nxBody");
-  if(!rows.length){B.innerHTML=`<tr><td colspan="9" class="empty">${!S.rows.length?(ses==="pre"?"아직 아침 NXT 자료가 없습니다. 아침장(08:00~08:50) 동안 이 프로그램이 켜져 있으면 그때 시세가 모여 장이 끝난 뒤에도 보입니다.":"아직 저녁 NXT 자료가 없습니다. 저녁장(15:30~20:00)이 열리면 나타납니다."):`${sName} 중 ${sesName}에서 ${dir==="up"?"오른":"내린"} 종목이 없습니다.`}</td></tr>`;return;}
+  if(!rows.length){B.innerHTML=`<tr><td colspan="9" class="empty">${!S.rows.length?(ses==="pre"?"아직 아침 NEXT 자료가 없습니다. 아침장(08:00~08:50) 동안 이 프로그램이 켜져 있으면 그때 시세가 모여 장이 끝난 뒤에도 보입니다.":"아직 저녁 NEXT 자료가 없습니다. 저녁장(15:30~20:00)이 열리면 나타납니다."):`${sName} 중 ${sesName}에서 ${dir==="up"?"오른":"내린"} 종목이 없습니다.`}</td></tr>`;return;}
   B.innerHTML=rows.map((r,i)=>{const s=nxSym(r),inW=watch.some(w=>w.s===s),mine=hold.some(h=>h.sell==null&&h.s===s);NAMES[s]=NAMES[s]||r.name;
     const ex=ses==="pre"?(r.openPct!=null?`<span class="${cls(r.openPct)}">${fmtPct(r.openPct,false)}</span>${Math.abs(r.openPct)>=NX_PRE?' <b style="color:#dc2626">급변</b>':""}`:"-"):(r.jump!=null?`<span class="${cls(r.jump)}">${fmtPct(r.jump,false)}</span>${Math.abs(r.jump)>=D.jumpPct?' <b style="color:#dc2626">급변</b>':""}`:"-");
     return `<tr class="click" data-an="${s}"><td class="l rk">${i+1}</td><td class="l"><div class="nm">${esc(nameOf(s,r.name))}${mine?' <span class="rksec hold">보유</span>':inW?' <span class="rksec mine">관심</span>':""} <button class="rkflow" data-flow="${s}" title="최근 10일 투자자별 순매매">수급</button>${r.chgPct?` <button class="rkwhy" data-mv="${s}" data-mvs="${ses}" title="순간 변동한 이유 보기">변동이유</button>`:""}</div><div class="cd">${r.code} · ${r.market==="KOSDAQ"?"코스닥":"코스피"}</div></td><td class="l">${cbar(r.chgPct,scale)}</td>
       <td class="num">${fmtP(r.price,s)}</td><td class="num">${fmtP(r.base,s)}</td><td class="num ${cls(r.chgPct)}"><b>${fmtPct(r.chgPct,false)}</b><div class="cd">${r.price>r.base?"▲":"▼"} ${Math.abs(Math.round(r.price-r.base)).toLocaleString("ko-KR")}원</div></td>
       <td class="num">${ex}</td><td class="num">${r.tradeValue?fmtMcap(r.tradeValue/100):"-"}</td>
       <td style="white-space:nowrap"><button class="btn ghost sm" data-addw="${s}" ${inW?"disabled":""} title="관심종목에 추가">${inW?"추가됨":"＋"}</button> <button class="btn sm" data-an="${s}">상세 보기</button></td></tr>`;}).join("");}
-// 급변 종목 긴급 팝업 (순위100 + 관심·보유종목). 여러 종목은 팝업 한 장 안의 'NXT 급변' 표 하나로 묶어 한눈에.
+// 급변 종목 긴급 팝업 (순위100 + 관심·보유종목). 여러 종목은 팝업 한 장 안의 'NEXT 급변' 표 하나로 묶어 한눈에.
 // 순서: 보유종목(변동 큰 순) → 관심종목 → 순위100. 아침장은 종목당 하루 한 번, 저녁장은 같은 방향 30분에 한 번
 const nxWho=s=>hold.some(h=>h.sell==null&&h.s===s)?2:watch.some(w=>w.s===s)?1:0;
 function nxAlerts(){const D=NXS.data;if(!D||!D.session||!urgOpt())return;const d0=todayKST(),ses=D.session;
@@ -3048,7 +3048,7 @@ const nxSort=a=>a.sort((x,y)=>(y.who-x.who)||Math.abs(y.v)-Math.abs(x.v));
 function nxPush(items){items.forEach(it=>urgSeen(it.key));NAMES[items[0].s]=NAMES[items[0].s]||items[0].name;
   let ev=urgQ.find(e=>e.nx);
   if(ev){const fresh=new Set(items.map(x=>x.code+x.ses));ev.nx=nxSort([...items,...ev.nx.filter(x=>!fresh.has(x.code+x.ses))]);ev.t=Date.now();urgQ=[ev,...urgQ.filter(e=>e!==ev)];}
-  else{ev={key:`${todayKST()}:nxgrp:${Date.now()}`,kind:"nxt",tag:"NXT 급변",nx:nxSort(items),t:Date.now()};urgQ.unshift(ev);urgQ=urgQ.slice(0,20);}
+  else{ev={key:`${todayKST()}:nxgrp:${Date.now()}`,kind:"nxt",tag:"NEXT 급변",nx:nxSort(items),t:Date.now()};urgQ.unshift(ev);urgQ=urgQ.slice(0,20);}
   nxTitle(ev);items.forEach(nxReason);
   const mine=items.filter(x=>x.who===2);
   logItems.unshift({t:Date.now(),title:`🚨 ${ev.title}`,body:items.map(x=>`${x.name} ${fmtPct(x.v,false)}`).join(", "),kind:mine.some(x=>x.v<0)?"s":"b"});logItems=logItems.slice(0,100);store.set("log",logItems);renderLog();
@@ -3059,7 +3059,7 @@ async function nxReason(it){let j;try{j=await api(`/api/kr/rise-why?code=${it.co
   const R=ok?{k:it.v<0?"악재":"호재",cat:(j.cats||[])[0]||"",t:b.title.replace(/\s+/g," "),src:`${b.source} · ${(b.date||"").slice(5,10).replace("-","/")}`}:{k:"이유 없음",t:it.v<0?"뚜렷한 악재 뉴스·공시 없음 — 시장 흐름·차익실현 매물 가능성":"뚜렷한 호재 뉴스·공시 없음 — 수급(테마 매수세) 가능성"};
   const ev=urgQ.find(e=>e.nx),x=ev&&ev.nx.find(y=>y.key===it.key);if(!x)return;x.why=R;store.set("urgOpen",urgQ);urgRender();}
 function nxTitle(ev){const n=ev.nx.length,m=ev.nx.filter(x=>x.who===2).length,a=ev.nx.some(x=>x.ses==="pre"),b=ev.nx.some(x=>x.ses==="after");
-  ev.title=`${a&&b?"아침·저녁":a?"아침":"저녁"} NXT 급변 ${n}종목${m?` (보유 ${m})`:""} — ${ev.nx.slice(0,3).map(x=>`${x.name} ${fmtPct(x.v,false)}`).join(", ")}${n>3?" 외":""}`;}
+  ev.title=`${a&&b?"아침·저녁":a?"아침":"저녁"} NEXT 급변 ${n}종목${m?` (보유 ${m})`:""} — ${ev.nx.slice(0,3).map(x=>`${x.name} ${fmtPct(x.v,false)}`).join(", ")}${n>3?" 외":""}`;}
 function nxCard(e){const rows=e.nx.map(x=>{const up=x.v>0;
     return `<tr class="${x.who===2?"nxmine":""}"><td><span class="nxw w${x.who}">${["순위100","관심","보유"][x.who]}</span></td>
       <td class="l"><b>${esc(x.name)}</b><div class="cd">${x.ses==="pre"?"아침":"저녁"} · ${new Date(x.t).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})}</div></td>
@@ -3069,9 +3069,9 @@ function nxCard(e){const rows=e.nx.map(x=>{const up=x.v>0;
       <td style="white-space:nowrap"><button class="btn ghost sm" data-mv="${x.s}" data-mvs="${x.ses}">자세히</button> <button class="nxdel" data-nxdel="${x.code}:${x.ses}" title="이 종목 알림 지우기" aria-label="${esc(x.name)} 알림 지우기">✕</button></td></tr>
       <tr class="nxwhy${x.who===2?" nxmine":""}"><td></td><td class="l" colspan="5">${x.why?`<span class="nxk ${x.why.k==="호재"?"g":x.why.k==="악재"?"b":"n"}">${x.why.k}</span>${x.why.cat?`<b>${esc(x.why.cat)}</b> · `:""}${esc(x.why.t.length>60?x.why.t.slice(0,60)+"…":x.why.t)}${x.why.src?` <span class="cd" style="display:inline">(${esc(x.why.src)})</span>`:""}`:`<span class="cd" style="display:inline">이유를 찾는 중…</span>`}</td></tr>`;}).join("");
   const m=e.nx.filter(x=>x.who===2);
-  const tip=m.length?`보유 ${m.map(x=>`${esc(x.name)} ${fmtPct(x.v,false)}`).join(", ")} — NXT는 거래가 얇아 정규장에서 되돌리기 쉬우니, '자세히'로 근거를 먼저 확인하세요.`:"NXT는 거래가 얇아 정규장에서 되돌리기 쉽습니다. 추격 매매보다 '자세히'로 근거 확인이 먼저입니다.";
-  return `<div class="ui nxt"><h4><span class="ut">NXT 급변</span>${esc(e.title.split(" — ")[0])}<span class="sub" style="margin-left:auto">${new Date(e.t).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})}</span></h4>
-    <div style="overflow-x:auto"><table class="nxal"><thead><tr><th>구분</th><th class="l">종목</th><th>순간 변동</th><th>등락률</th><th>NXT 가격</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  const tip=m.length?`보유 ${m.map(x=>`${esc(x.name)} ${fmtPct(x.v,false)}`).join(", ")} — NEXT는 거래가 얇아 정규장에서 되돌리기 쉬우니, '자세히'로 근거를 먼저 확인하세요.`:"NEXT는 거래가 얇아 정규장에서 되돌리기 쉽습니다. 추격 매매보다 '자세히'로 근거 확인이 먼저입니다.";
+  return `<div class="ui nxt"><h4><span class="ut">NEXT 급변</span>${esc(e.title.split(" — ")[0])}<span class="sub" style="margin-left:auto">${new Date(e.t).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})}</span></h4>
+    <div style="overflow-x:auto"><table class="nxal"><thead><tr><th>구분</th><th class="l">종목</th><th>순간 변동</th><th>등락률</th><th>NEXT 가격</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="nxtip">${tip}</p></div>`;}
 document.getElementById("urgBody").addEventListener("click",e=>{const b=e.target.closest("[data-nxdel]");if(!b)return;e.stopPropagation();
   const [code,ses]=b.dataset.nxdel.split(":"),ev=urgQ.find(x=>x.nx);if(!ev)return;
@@ -3080,11 +3080,11 @@ document.getElementById("urgBody").addEventListener("click",e=>{const b=e.target
   if(!urgQ.length){closeUrgent();return;}store.set("urgOpen",urgQ);urgRender();});
 document.getElementById("nxPick").addEventListener("click",e=>{const b=e.target.closest("[data-nx]");if(!b)return;NXS.pick=b.dataset.nx;store.set("nxPick",NXS.pick);setRankPick("nx");renderNxt();loadNxt();});
 document.getElementById("nxReload").addEventListener("click",()=>loadNxt());
-// NXT 장중엔 1분마다(알림용, 어느 화면에서든), 장 밖에선 표를 볼 때만 5분마다
+// NEXT 장중엔 1분마다(알림용, 어느 화면에서든), 장 밖에선 표를 볼 때만 5분마다
 setInterval(()=>{const h=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Seoul"})),m=h.getHours()*60+h.getMinutes(),wd=h.getDay()%6!==0;
   const sesNow=wd&&((m>=480&&m<530)||(m>=930&&m<1200));if(sesNow||(!document.querySelector('[data-rank="nx"]').hidden&&m%5===0))loadNxt();},60000);
 setTimeout(loadNxt,3000);
-/* NXT '변동이유': 아침·저녁 NXT에서 순간 변동한 이유를 최근 뉴스·공시로 찾아 팝업 (오르면 상승 근거, 내리면 하락 근거). ✕로만 닫힘 */
+/* NEXT '변동이유': 아침·저녁 NEXT에서 순간 변동한 이유를 최근 뉴스·공시로 찾아 팝업 (오르면 상승 근거, 내리면 하락 근거). ✕로만 닫힘 */
 function nxRowOf(s,ses){const D=NXS.data;if(!D)return null;const c=codeOf(s),order=ses?[ses]:[D.session||NXS.pick.split(":")[1],"after","pre"];
   for(const k of order){const r=(D[k]&&D[k].rows||[]).find(x=>x.code===c);if(r)return {r,ses:k};}return null;}
 async function showMove(s,ses){const hit=nxRowOf(s,ses);if(!hit){showWhy(s);return;}
@@ -3093,19 +3093,19 @@ async function showMove(s,ses){const hit=nxRowOf(s,ses);if(!hit){showWhy(s);retu
   document.getElementById("whyName").textContent=T;B.innerHTML=`<p class="muted">최근 뉴스·공시에서 ${down?"하락":"상승"} 근거를 찾고 있습니다…</p>`;M.hidden=false;whyFeat(s);
   let j;try{j=await api(`/api/kr/rise-why?code=${r.code}&name=${encodeURIComponent(n)}${down?"&dir=down":""}`);}catch{j={items:[],cats:[]};}
   if(M.hidden||document.getElementById("whyName").textContent!==T)return;
-  const it=j.items||[],best=j.noReason?null:it[0],cat=(j.cats||[]).join(" · "),sesN=ses==="pre"?"아침 NXT":"저녁 NXT",dirW=down?"하락":"상승";
+  const it=j.items||[],best=j.noReason?null:it[0],cat=(j.cats||[]).join(" · "),sesN=ses==="pre"?"아침 NEXT":"저녁 NEXT",dirW=down?"하락":"상승";
   const L=[];
-  L.push(`<div>${sesN} <b class="${cls(r.chgPct)}">${fmtPct(r.chgPct,false)}</b> · ${ses==="pre"?"전날":"오늘"} 정규장 종가 ${fmtP(r.base,s)} → NXT ${fmtP(r.price,s)}${r.tradeValue?` · NXT 거래대금 ${fmtMcap(r.tradeValue/100)}`:""}</div>`);
+  L.push(`<div>${sesN} <b class="${cls(r.chgPct)}">${fmtPct(r.chgPct,false)}</b> · ${ses==="pre"?"전날":"오늘"} 정규장 종가 ${fmtP(r.base,s)} → NEXT ${fmtP(r.price,s)}${r.tradeValue?` · NEXT 거래대금 ${fmtMcap(r.tradeValue/100)}`:""}</div>`);
   if(ses==="pre"&&r.openPct!=null)L.push(`<div><b>순간 변동</b> — 아침장 시작과 동시에 <b class="${cls(r.openPct)}">${fmtPct(r.openPct,false)}</b>로 출발 (시작가 ${fmtP(r.open,s)})${Math.abs(r.openPct)>=NX_PRE?' <b class="k">급변</b>':""}</div>`);
   if(ses==="after"&&r.jump!=null)L.push(`<div><b>순간 변동</b> — 최근 ${r.mins}분 새 <b class="${cls(r.jump)}">${fmtPct(r.jump,false)}</b> (${fmtP(r.from,s)} → ${fmtP(r.price,s)})${Math.abs(r.jump)>=(NXS.data.jumpPct||2)?' <b class="k">급변</b>':""}</div>`);
   if(best)L.push(`<div><b class="k">주된 ${dirW} 이유${cat?` (${esc(cat)})`:""}</b> — ${esc(best.title)}</div>`);
-  else L.push(`<div><b class="k">주된 ${dirW} 이유</b> — <b>특별한 이유 없음</b><br><span class="muted" style="font-size:13px">최근 4일 안의 뉴스·공시에서 뚜렷한 근거를 찾지 못했습니다. NXT는 거래가 얇아 적은 주문만으로도 가격이 크게 움직일 수 있습니다${down?" (해외 증시·선물 흐름이나 차익실현 매물일 가능성)":" (테마 매수세나 해외 증시 흐름일 가능성)"}.</span></div>`);
+  else L.push(`<div><b class="k">주된 ${dirW} 이유</b> — <b>특별한 이유 없음</b><br><span class="muted" style="font-size:13px">최근 4일 안의 뉴스·공시에서 뚜렷한 근거를 찾지 못했습니다. NEXT는 거래가 얇아 적은 주문만으로도 가격이 크게 움직일 수 있습니다${down?" (해외 증시·선물 흐름이나 차익실현 매물일 가능성)":" (테마 매수세나 해외 증시 흐름일 가능성)"}.</span></div>`);
   if(best&&best.body)L.push(`<div class="muted" style="font-size:13px">${esc(best.body.replace(/\s+/g," ").slice(0,150))}…</div>`);
   const same=(NXS.data[ses]?.rows||[]).filter(x=>x.code!==r.code&&(down?x.chgPct<=-2:x.chgPct>=2));
   if(same.length>=3)L.push(`<div><b>함께 ${down?"내린":"오른"} 종목</b> — 같은 ${sesN}에서 ${same.length}종목이 ±2% 넘게 같은 방향 (${same.sort((a,b)=>down?a.chgPct-b.chgPct:b.chgPct-a.chgPct).slice(0,4).map(x=>`${esc(x.name)} ${fmtPct(x.chgPct,false)}`).join(", ")}) → 시장 전체 흐름일 수 있음</div>`);
   const disc=it.filter(x=>x.kind==="disclosure");if(disc.length)L.push(`<div><b>최근 공시</b> — ${disc.map(x=>esc(x.title)).slice(0,2).join(" / ")}</div>`);
   const warn=it.find(x=>/투자(경고|위험|주의)|단기과열|거래정지/.test(x.title));if(warn)L.push(`<div><b class="k">⚠ 주의</b> — ${esc(warn.title.replace(/^\(주\)\S+\s*/,""))}: 거래소 경고 종목입니다.</div>`);
-  L.push(`<div style="font-size:13px"><b>참고</b> — ${down?"NXT 급락은 정규장 시초가에서 일부 되돌리는 경우가 많습니다. 근거가 확인된 악재라면 정규장 반등 때 비중 축소를, 근거가 없다면 투매보다 정규장 흐름을 먼저 보세요.":"NXT 급등은 거래가 얇아 정규장에서 되돌리기 쉽습니다. 추격 매수보다 정규장 눌림을 기다리세요."}</div>`);
+  L.push(`<div style="font-size:13px"><b>참고</b> — ${down?"NEXT 급락은 정규장 시초가에서 일부 되돌리는 경우가 많습니다. 근거가 확인된 악재라면 정규장 반등 때 비중 축소를, 근거가 없다면 투매보다 정규장 흐름을 먼저 보세요.":"NEXT 급등은 거래가 얇아 정규장에서 되돌리기 쉽습니다. 추격 매수보다 정규장 눌림을 기다리세요."}</div>`);
   const ev=it.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener"><div class="t">${x.kind==="disclosure"?"📄 ":"📰 "}${esc(x.title)}</div><div class="m">${esc(x.source)} · ${esc(x.date)} ${(x.cats||[]).map(c=>`<span class="tagc">${esc(c)}</span>`).join("")}</div>${x.body?`<div class="b">${esc(x.body.replace(/\s+/g," ").slice(0,120))}…</div>`:""}</a>`).join("");
   B.innerHTML=`<div class="sum">${L.join("")}</div>${ev?`<div><b style="font-size:13.5px">${typeof best==="undefined"||best?"근거 기사·공시":"최근 기사·공시 (하락과 직접 관련은 확인되지 않음)"}</b> <span class="muted" style="font-size:12px">(눌러서 원문 보기)</span></div><div class="ev">${ev}</div>`:""}<p class="muted" style="font-size:12px;margin:0">뉴스 제목과 공시를 자동으로 골라 정리한 것입니다. 원문을 꼭 확인하세요. 투자 판단은 본인 책임입니다.</p>`;}
 /* 등락률 순위 '하락이유': 오늘 내린 이유를 최근 뉴스·공시에서 골라 요약. 근거 없으면 '특별한 이유 없음'. ✕로만 닫힘 */
@@ -3935,9 +3935,9 @@ const taKey=s=>s+"|"+TA.per;
 // 30초봉: 데이터 제공처에 없어서, 장중에 5초마다 실시간 현재가를 받아 직접 30초봉을 만들어 쌓음 (오늘·이 화면이 열려 있는 동안)
 const TK=store.get("taTicks",{});
 async function tkPoll(){
-  const ks=TA.list.filter(s=>isKR(s)&&haOpen(s));if(!ks.length)return;  // 정규장·NXT장
+  const ks=TA.list.filter(s=>isKR(s)&&haOpen(s));if(!ks.length)return;  // 정규장·NEXT장
   try{const q=(await api("/api/kr/tick?codes="+ks.map(codeOf).join(","))).rows||{};const m=Math.floor(Date.now()/30000)*30,day=new Date().toDateString();
-    for(const s of ks){const x=q[codeOf(s)];const p=x&&x.nxt&&x.nxt.price?x.nxt.price:x&&x.status==="OPEN"?x.price:0;if(!p)continue;  // NXT 장중엔 NXT 가격
+    for(const s of ks){const x=q[codeOf(s)];const p=x&&x.nxt&&x.nxt.price?x.nxt.price:x&&x.status==="OPEN"?x.price:0;if(!p)continue;  // NEXT 장중엔 NEXT 가격
       if(!TK[s]||TK[s].day!==day)TK[s]={day,bars:[]};const B=TK[s].bars,b=B[B.length-1];
       if(b&&b[0]===m){b[4]=p;b[2]=Math.max(b[2],p);b[3]=Math.min(b[3],p);}else{B.push([m,p,p,p,p,0]);if(B.length>600)B.shift();}}
     store.set("taTicks",TK);}catch{}
@@ -4128,7 +4128,7 @@ document.getElementById("fdBody").addEventListener("click",e=>{
 const HA={ses:{},per:store.get("haPer","1mi"),on:store.get("haOn",true),sel:store.get("haSel",null),st:store.get("haSt",{}),c:{},px:{},busy:false};
 if(!TA_PER[HA.per]||HA.per==="30s")HA.per="1mi";
 const haList=()=>hold.filter(h=>h.sell==null&&h.buy>0);
-// 감시 시간: 국내는 NXT 아침장 08:00~08:50 + 정규장 09:00~15:30 + NXT 저녁장 15:30~20:00, 해외는 정규장
+// 감시 시간: 국내는 NEXT 아침장 08:00~08:50 + 정규장 09:00~15:30 + NEXT 저녁장 15:30~20:00, 해외는 정규장
 function haOpen(s){if(!isKR(s))return taOpen(s);const k=zoned("Asia/Seoul");return !["Sat","Sun"].includes(k.wd)&&((k.m>=480&&k.m<530)||(k.m>=540&&k.m<1200));}
 const haDay=()=>new Date().toDateString();
 function haState(h){let x=HA.st[h.id];if(!x||x.day!==haDay())x=HA.st[h.id]={day:haDay(),up:0,dn:0,sellT:0};return x;}
@@ -4176,13 +4176,13 @@ async function haPoll(force){
   try{
     const kr=[...new Set(live.filter(h=>isKR(h.s)).map(h=>codeOf(h.s)))];
     if(kr.length){try{const q=(await api("/api/kr/tick?codes="+kr.join(","))).rows||{};for(const h of live){const r=isKR(h.s)&&q[codeOf(h.s)];if(!r||!r.price)continue;
-      if(r.nxt&&r.nxt.price){HA.px[h.s]=r.nxt.price;HA.ses[h.s]=r.nxt.session==="pre"?"NXT 아침장":"NXT 저녁장";}
-      else if(r.status!=="OPEN"&&r.nxtPrev&&r.nxtPrev.price){HA.px[h.s]=r.nxtPrev.price;HA.ses[h.s]="NXT 종가";}
+      if(r.nxt&&r.nxt.price){HA.px[h.s]=r.nxt.price;HA.ses[h.s]=r.nxt.session==="pre"?"NEXT 아침장":"NEXT 저녁장";}
+      else if(r.status!=="OPEN"&&r.nxtPrev&&r.nxtPrev.price){HA.px[h.s]=r.nxtPrev.price;HA.ses[h.s]="NEXT 종가";}
       else{HA.px[h.s]=r.price;HA.ses[h.s]=r.status==="OPEN"?"정규장":"정규장 종가";}}}catch{}}
     for(const s of new Set(live.map(h=>h.s))){const c=HA.c[s];
       if(force||!c||c.per!==HA.per||Date.now()-c.at>=TA_PER[HA.per][2]*1000-5000){
         try{const B=await taBars(s,HA.per);HA.c[s]={at:Date.now(),per:HA.per,S:taSignals(B)};if(!isKR(s)||!HA.px[s])HA.px[s]=B[B.length-1][4];}catch(e){HA.c[s]={at:Date.now(),per:HA.per,err:e.message};}}}
-    for(const h of live)if(haOpen(h.s))haCheck(h,false);  // 정규장·NXT장 중에만 알림 단계 판단
+    for(const h of live)if(haOpen(h.s))haCheck(h,false);  // 정규장·NEXT장 중에만 알림 단계 판단
   }finally{HA.busy=false;}
   if(view==="holdauto")haRender();
 }
@@ -4199,7 +4199,7 @@ function haRender(){
   B.innerHTML=`<div class="tw"><table><thead><tr><th class="l">종목</th><th>매수가</th><th>현재가</th><th>수익률</th><th class="l">오늘 알린 단계</th><th class="l">다음 알림</th><th class="l">캔들 판단</th></tr></thead><tbody>${L.map(h=>{const s=h.s,p=haPct(h),x=haState(h),c=HA.c[s],V=c&&c.S&&taVerdict(c.S),u=haUpLvl(p??0),d=haDnLvl(p??0);
     const uu=Math.max(u,x.up),dd=Math.max(d,x.dn),nu=uu?uu+2:3,nd=dd+1;  // 오늘 이미 알린 단계 다음부터
     return `<tr class="click" data-hasel="${h.id}" title="눌러서 이 종목 차트로 이동"><td class="l"><div class="nm" style="color:#dc2626">${esc(nameOf(s))}</div><div class="cd">${codeOf(s)}</div></td>
-      <td class="num">${fmtP(h.buy,s)}</td><td class="num"><b>${HA.px[s]?fmtP(HA.px[s],s):"…"}</b>${HA.ses[s]?`<div class="cd"${HA.ses[s].startsWith("NXT")?' style="color:#7c3aed;font-weight:700"':""}>${HA.ses[s]}</div>`:""}</td>
+      <td class="num">${fmtP(h.buy,s)}</td><td class="num"><b>${HA.px[s]?fmtP(HA.px[s],s):"…"}</b>${HA.ses[s]?`<div class="cd"${HA.ses[s].startsWith("NEXT")?' style="color:#7c3aed;font-weight:700"':""}>${HA.ses[s]}</div>`:""}</td>
       <td class="num ${p==null?"":cls(p)}"><b>${p==null?"…":(p>=0?"+":"")+p.toFixed(2)+"%"}</b></td>
       <td class="l" style="font-size:12.5px">${x.up?`<span class="tabadge buy">+${x.up}% 상승</span> `:""}${x.dn?`<span class="tabadge sell">-${x.dn}% ${x.dn>=3?"투매경고":x.dn===2?"매도경고":"하락"}</span>`:""}${x.sellT?' <span class="tabadge sell">매도타임</span>':""}${x.warn?` <span class="tabadge ${x.warn==="up"?"buy":"sell"}">${x.warn==="up"?"상승경고":"하락경고"}</span>`:""}${!x.up&&!x.dn&&!x.sellT&&!x.warn?'<span class="cd">아직 없음</span>':""}</td>
       <td class="l" style="font-size:12.5px">▲ +${nu}% · ▼ -${nd}%</td>
