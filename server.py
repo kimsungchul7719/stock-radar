@@ -232,6 +232,15 @@ def _kr_market_rows():
     return {"rows": out, "fetchedAt": int(time.time())} if out else None
 
 
+def _drop_low_volume(pool, cut=0.3):
+    """거래량 하위 30% 종목은 순위에서 뺌 (거래가 적어 등락률이 크게 튀는 종목 거르기)"""
+    vols = sorted(r["volume"] for r in pool)
+    if len(vols) < 10:
+        return pool
+    floor = vols[int(len(vols) * cut)]
+    return [r for r in pool if r["volume"] >= floor]
+
+
 def _kr_rank(key, market="all", n=100):
     d = cached(("kr_market_rows",), 60, _kr_market_rows)
     if not d:
@@ -239,6 +248,7 @@ def _kr_rank(key, market="all", n=100):
     pool = [r for r in d["rows"] if market not in ("KOSPI", "KOSDAQ") or r["market"] == market]
     if key == "chgPct":  # 등락률 순위: 거래가 없는(거래정지 등) 종목 제외
         pool = [r for r in pool if r["volume"] > 0 and r["price"] > 0]
+    pool = _drop_low_volume(pool)
     rows = sorted(pool, key=lambda r: r[key], reverse=True)[:n]
     ind = kr_ind_map()
     rows = _with_prev_days(_with_streak([{**r, "ind": ind.get(r["code"])} for r in rows]))
@@ -1014,7 +1024,7 @@ def _chg_job():
         mr = _kr_market_rows()
         if not mr:
             return
-        pool = [r for r in mr["rows"] if r["price"] > 0 and r["volume"] > 0]
+        pool = _drop_low_volume([r for r in mr["rows"] if r["price"] > 0 and r["volume"] > 0])
         try:
             nd = (get_json("https://polling.finance.naver.com/api/realtime/domestic/stock/005930")["datas"][0]
                   .get("localTradedAt") or "")[:10].replace("-", "")
