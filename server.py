@@ -220,7 +220,10 @@ def _kr_market_rows():
             if not code or code in seen:
                 continue
             seen.add(code)
-            out.append({
+            # 정규장이 끝난 뒤엔 네이버 시세가 NEXT(넥스트레이드) 가격으로 바뀜 → 등락률 기준을 표시
+            o, hm = s.get("overMarketPriceInfo") or {}, (s.get("localTradedAt") or "")[11:16]
+            basis = "nxt" if o.get("overPrice") and num(o.get("overPrice")) == num(s.get("closePrice")) and (hm > "15:35" or hm < "09:00") else "krx"
+            out.append({"basis": basis,
                 "code": code, "name": s.get("stockName"), "market": market,
                 "symbol": code + (".KS" if market == "KOSPI" else ".KQ"),
                 "price": num(s.get("closePrice")), "chgPct": num(s.get("fluctuationsRatio")),
@@ -1223,7 +1226,8 @@ def kr_chg100(base=None):
             if pct is None and r["code"] in mr:
                 c, pct = mr[r["code"]]["price"], mr[r["code"]]["chgPct"]
                 r["live"] = True
-            r["next"] = None if pct is None else {"price": c, "chgPct": round(pct, 2)}
+                r["nextBasis"] = mr[r["code"]].get("basis")
+            r["next"] = None if pct is None else {"price": c, "chgPct": round(pct, 2), "basis": r.get("nextBasis") or "krx"}
     # 2일 전(기준일 바로 앞 거래일) 정규장 종가·등락률
     pday = next((d for d in reversed(days) if d < base), None)
     if pday:
