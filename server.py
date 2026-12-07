@@ -803,14 +803,27 @@ def _kr_quote(codes):
             seen_over.append((code, x.get("overMarketPriceInfo")))
             out[code] = {"price": krx, "prev": krx - diff, "status": st, "time": x.get("localTradedAt")}
             o = x.get("overMarketPriceInfo") or {}
-            if (o.get("overMarketStatus") == "OPEN" and num(o.get("overPrice"))
-                    and o.get("tradingSessionType") in ("PRE_MARKET", "AFTER_MARKET")):
-                # NXT 아침장(08:00~08:50)·저녁장(15:30~20:00)이 열려 있으면 그 실시간 가격도 함께
+            nowk = dt.datetime.now(KST)
+            pre_gap = (o.get("tradingSessionType") == "PRE_MARKET" and o.get("overMarketStatus") != "OPEN"
+                       and nowk.weekday() < 5 and 530 <= nowk.hour * 60 + nowk.minute < 540
+                       and (o.get("localTradedAt") or "")[:10] == nowk.strftime("%Y-%m-%d"))
+            if (num(o.get("overPrice")) and o.get("tradingSessionType") in ("PRE_MARKET", "AFTER_MARKET")
+                    and (o.get("overMarketStatus") == "OPEN" or pre_gap)):
+                # NXT 아침장(08:00~08:50)·저녁장(15:30~20:00)이 열려 있으면 그 실시간 가격.
+                # 아침장이 끝난 08:50~09:00 은 정규장 시작 전까지 아침장 마지막 가격을 유지
                 pre = o["tradingSessionType"] == "PRE_MARKET"
-                base = krx if pre else krx - diff  # 등락률 기준: 전날 정규장 종가
-                out[code]["nxt"] = {"price": num(o["overPrice"]), "session": "pre" if pre else "after",
-                                    "time": o.get("localTradedAt"),
-                                    "chgPct": (num(o["overPrice"]) / base - 1) * 100 if base else 0}
+                op = num(o["overPrice"])
+                # 등락률 기준가: NXT 가 주는 전일 대비(fluctuationsRatio) — 아침장은 전날 정규장 종가가 기준가
+                fr = o.get("fluctuationsRatio")
+                if fr not in (None, ""):
+                    sign = -1 if (o.get("compareToPreviousPrice") or {}).get("name") in ("FALLING", "LOWER_LIMIT") else 1
+                    chg = sign * abs(float(str(fr).replace(",", "")))
+                else:
+                    base = krx if pre else krx - diff
+                    chg = (op / base - 1) * 100 if base else 0
+                out[code]["nxt"] = {"price": op, "session": "pre" if pre else "after",
+                                    "time": o.get("localTradedAt"), "chgPct": chg,
+                                    **({"closed": True} if pre_gap else {})}
             if st != "OPEN" and not kr_settling():
                 closed[code] = code + (".KQ" if (x.get("stockExchangeType") or {}).get("code") == "KQ" else ".KS")
     for code in codes:  # 네이버 연결이 끊겨도 마지막 종가는 유지
@@ -943,7 +956,7 @@ def _kr_nxt(codes):
         }
         if row["open"]:
             row["openPct"] = round((row["open"] / base - 1) * 100, 2)  # 아침장 시작가 등락률
-        if ses == "after" and o.get("overMarketStatus") == "OPEN":
+        if o.get("overMarketStatus") == "OPEN":  # 아침장·저녁장 모두 2분 변동 계산 (급상승 알림용)
             with _nxt_lock:
                 h = [p for p in _nxt_hist.get(code, []) if now - p[0] <= 200] + [(now, price)]
                 _nxt_hist[code] = h
@@ -973,6 +986,23 @@ def _kr_nxt(codes):
 
 def kr_nxt(codes):
     return cached(("kr_nxt", ",".join(codes)), 25, lambda: _kr_nxt(codes))
+
+
+def kr_nxt_rank(market="all", n=600):
+    """NEXT등락순위: 거래대금 상위 n종목 중 NEXT 거래 종목의 아침장·저녁장 시세 (등락률은 정규장 종가 대비)"""
+    d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    if not d:
+        return {"error": "종목을 불러오지 못했습니다"}
+    pool = [r for r in d["rows"] if r["volume"] > 0 and (market not in ("KOSPI", "KOSDAQ") or r["market"] == market)]
+    pool = sorted(pool, key=lambda r: r["tradeValue"], reverse=True)[:n]
+    ven = kr_venue([r["code"] for r in pool])
+    codes = [r["code"] for r in pool if ven.get(r["code"])]
+    res = kr_nxt(codes)
+    ind = kr_ind_map()
+    for ses in ("pre", "after"):
+        for r in (res.get(ses) or {}).get("rows", []):
+            r["ind"] = ind.get(r["code"])
+    return {**res, "total": len(codes)}
 
 
 def kr_nxt_universe(extra):
@@ -1243,6 +1273,128 @@ def _kr_pulse():
 
 def kr_pulse():
     return cached(("kr_pulse",), 50, _kr_pulse)
+
+
+# ───────── 미·일 금리차 (엔캐리 트레이드 선행지표) ─────────
+# 일본 금리가 오르거나 미국 금리가 내려 금리차가 좁혀지면, 엔을 싸게 빌려 해외(한국 포함)에 투자했던 돈이
+# 엔화를 갚으려고 빠져나갈 수 있다(엔캐리 청산). 미국도 같이 오르면 금리차가 유지돼 청산 압력이 작다.
+def _bond_hist(code):
+    d = get_json(f"https://m.stock.naver.com/front-api/marketIndex/prices?category=bond&reutersCode={code}&page=1&pageSize=40",
+                 "https://m.stock.naver.com/") or {}
+    out = {}
+    for r in d.get("result") or []:
+        v = num(r.get("closePrice"))
+        if v is not None and r.get("localTradedAt"):
+            out[r["localTradedAt"][:10]] = v
+    return out
+
+
+def _carry():
+    S = {k: _bond_hist(c) for k, c in (("us2", "US2YT=RR"), ("jp2", "JP2YT=RR"), ("us10", "US10YT=RR"), ("jp10", "JP10YT=RR"))}
+    if not all(S.values()):
+        return {"error": "금리 데이터를 가져오지 못했습니다"}
+    days = sorted(set().union(*[set(v) for v in S.values()]))
+    last, rows = {}, []
+    for d in days:  # 날짜를 맞추고 빈 날은 직전 값으로 채움
+        for k, v in S.items():
+            if d in v:
+                last[k] = v[d]
+        if len(last) == 4:
+            rows.append({"d": d, **last})
+    if len(rows) < 6:
+        return {"error": "금리 데이터가 부족합니다"}
+    def at(back):
+        return rows[max(0, len(rows) - 1 - back)]
+    now, d1, d5, d20 = at(0), at(1), at(5), at(20)
+    bp = lambda a, b, k: round((a[k] - b[k]) * 100, 1)  # noqa: E731
+    gap = lambda r, t: r["us" + t] - r["jp" + t]  # noqa: E731
+    out = {"day": now["d"], "us2": now["us2"], "jp2": now["jp2"], "us10": now["us10"], "jp10": now["jp10"],
+           "gap2": round(gap(now, "2"), 3), "gap10": round(gap(now, "10"), 3)}
+    for nm, ref in (("1", d1), ("5", d5), ("20", d20)):
+        out["g2d" + nm] = round((gap(now, "2") - gap(ref, "2")) * 100, 1)
+        out["g10d" + nm] = round((gap(now, "10") - gap(ref, "10")) * 100, 1)
+        out["us2d" + nm], out["jp2d" + nm] = bp(now, ref, "us2"), bp(now, ref, "jp2")
+        out["us10d" + nm], out["jp10d" + nm] = bp(now, ref, "us10"), bp(now, ref, "jp10")
+    # 달러/엔 환율 (내려가면 엔화 강세 = 청산 신호)
+    try:
+        b = [x[4] for x in (fetch_chart("JPY=X", "3mo").get("bars") or [])]
+        if len(b) >= 6:
+            out["usdjpy"] = round(b[-1], 2)
+            out["yen1"] = round((b[-2] / b[-1] - 1) * 100, 2)  # +면 엔화 강세
+            out["yen5"] = round((b[-6] / b[-1] - 1) * 100, 2)
+            out["yen20"] = round((b[max(0, len(b) - 21)] / b[-1] - 1) * 100, 2)
+    except Exception:  # noqa: BLE001
+        pass
+    # 판정: 단기(2년) 금리차가 엔캐리에 가장 직접적. 5일 변화 + 엔화 강세로 점수
+    g5, g20, y5 = out["g2d5"], out["g2d20"], out.get("yen5") or 0
+    us5, jp5 = out["us2d5"], out["jp2d5"]
+    risk = 0
+    risk += 2 if g5 <= -15 else 1 if g5 <= -7 else -1 if g5 >= 7 else 0
+    risk += 1 if g20 <= -25 else -1 if g20 >= 20 else 0
+    risk += 2 if y5 >= 3 else 1 if y5 >= 1.5 else -1 if y5 <= -1.5 else 0
+    if g5 <= -7:
+        who = (f"일본 금리 {jp5:+.0f}bp 상승" if jp5 >= 3 else "") + (" · " if jp5 >= 3 and us5 <= -3 else "") + (f"미국 금리 {us5:+.0f}bp 하락" if us5 <= -3 else "")
+        why = f"{who or '금리차 축소'} → 금리차 {g5:+.0f}bp 축소, 엔캐리 청산(외국인 자금 회수)으로 국내 증시 매도 압력 가능"
+    elif g5 >= 7:
+        why = f"금리차 {g5:+.0f}bp 확대 → 엔 빌려 투자하는 게 유리한 상태 유지, 외국인 자금 유출 압력 낮음"
+    elif jp5 >= 5 and us5 >= 5:
+        why = f"일본 금리 {jp5:+.0f}bp 올랐지만 미국도 {us5:+.0f}bp 같이 올라 금리차 유지({round(g5) or 0:+d}bp) → 엔 빌려 투자한 돈이 굳이 빠질 이유가 적음"
+        risk = min(risk, 0)
+    else:
+        why = f"금리차 변화 {round(g5) or 0:+d}bp로 작음 → 엔캐리 청산 압력 크지 않음"
+    if y5 >= 1.5:
+        why += f" · 엔화 5일 {y5:+.1f}% 강세 (청산 진행 신호)"
+    elif y5 <= -1.5:
+        why += f" · 엔화 5일 {abs(y5):.1f}% 약세 (청산 압력 약함)"
+    out["risk"] = risk
+    out["bond"] = _bond_view(S["us10"], out)
+    out["verdict"] = "악재" if risk >= 2 else "주의" if risk >= 1 else "호재" if risk <= -2 else "중립"
+    out["why"] = why
+    return out
+
+
+# ───────── 미국·한국 채권금리 → 증시 자금 흐름 ─────────
+# 채권금리가 오르면 안전한 채권 이자가 높아져 증시로 들어올 돈이 줄고(특히 성장주 부담), 내리면 반대.
+def _bond_view(us10h, carry):
+    try:
+        kr10h, kr3h = _bond_hist("KR10YT=RR"), _bond_hist("KR3YT=RR")
+    except Exception:  # noqa: BLE001
+        kr10h, kr3h = {}, {}
+    def chg(h):
+        ks = sorted(h)
+        if len(ks) < 2:
+            return None
+        v = [h[k] for k in ks]
+        at = lambda n: v[max(0, len(v) - 1 - n)]  # noqa: E731
+        return {"now": v[-1], "d1": round((v[-1] - at(1)) * 100, 1), "d5": round((v[-1] - at(5)) * 100, 1),
+                "d20": round((v[-1] - at(20)) * 100, 1), "day": ks[-1]}
+    us, kr, kr3 = chg(us10h), chg(kr10h), chg(kr3h)
+    if not us:
+        return None
+    risk = 0
+    u5, u1 = us["d5"], us["d1"]
+    risk += 2 if u5 >= 15 else 1 if u5 >= 7 else -2 if u5 <= -15 else -1 if u5 <= -7 else 0
+    risk += 1 if u1 >= 8 else -1 if u1 <= -8 else 0
+    if kr:
+        k5 = kr["d5"]
+        risk += 2 if k5 >= 15 else 1 if k5 >= 7 else -2 if k5 <= -15 else -1 if k5 <= -7 else 0
+    sg = lambda x: f"{round(x) or 0:+d}bp"  # noqa: E731
+    parts = [f"미 10년물 5일 {sg(u5)}"] + ([f"한국 10년물 {sg(kr['d5'])}"] if kr else [])
+    if risk >= 1:
+        why = " · ".join(parts) + " 상승 → 채권 이자가 높아져 증시로 들어올 돈이 줄 수 있음 (성장주·고PER주 부담)"
+    elif risk <= -1:
+        why = " · ".join(parts) + " 하락 → 채권 매력이 줄어 증시로 돈이 들어오기 쉬움 (성장주에 숨통)"
+    else:
+        why = " · ".join(parts) + " → 금리 변화가 작아 증시 자금 흐름에 큰 영향 없음"
+    if us["now"] >= 5:
+        why += " · 미 10년물 5%대 고금리라 증시 상단은 무거운 편"
+        risk = max(risk, 0) if risk < 1 else risk
+    return {"us10": us, "kr10": kr, "kr3": kr3, "risk": risk,
+            "verdict": "악재" if risk >= 2 else "주의" if risk >= 1 else "호재" if risk <= -2 else "중립", "why": why}
+
+
+def kr_carry():
+    return cached(("carry",), 600, _carry)
 
 
 # ───────── 관심종목 투자자별 순매수·순매도 순위 ─────────
@@ -2365,6 +2517,9 @@ class Handler(SimpleHTTPRequestHandler):
                 mk, dy = qs.get("market", ["all"])[0], qs.get("day", [""])[0]
                 dy = dy if re.fullmatch(r"20\d{6}", dy) else None  # 지난 거래일 다시 보기용
                 return self._json(cached(("kr_nxt_close", mk, dy), 50, lambda: kr_nxt_close(mk, dy)))
+            if u.path == "/api/kr/nxtrank":  # NEXT등락순위50
+                mk = qs.get("market", ["all"])[0]
+                return self._json(cached(("kr_nxt_rank", mk), 30, lambda: kr_nxt_rank(mk)))
             if u.path == "/api/kr/venue":  # 거래 시장 구분: KRX 만 / KRX+NEXT(넥스트레이드)
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:200]
                 return self._json({"rows": kr_venue(codes)})
@@ -2376,6 +2531,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(kr_quote(codes))
             if u.path == "/api/kr/pulse":
                 return self._json(kr_pulse())
+            if u.path == "/api/carry":
+                return self._json(kr_carry())
             if u.path == "/api/ai-status":
                 return self._json(ai_status())
             if u.path == "/api/us/movers":
