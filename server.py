@@ -882,6 +882,23 @@ def _nxt_session_now():
     return None
 
 
+_venue = {}  # code → (확인 시각, NEXT 거래 여부)
+
+
+def kr_venue(codes):
+    """종목별 넥스트레이드(NEXT) 거래 여부. 네이버 시세의 overMarketPriceInfo 가 있으면 KRX+NEXT, 없으면 KRX 만"""
+    now = time.time()
+    need = [c for c in codes if c not in _venue or now - _venue[c][0] > 6 * 3600]
+    for i in range(0, len(need), 20):
+        try:
+            d = get_json("https://polling.finance.naver.com/api/realtime/domestic/stock/" + ",".join(need[i:i + 20]))
+        except Exception:  # noqa: BLE001
+            continue
+        for x in (d or {}).get("datas", []):
+            _venue[x.get("itemCode")] = (now, bool(x.get("overMarketPriceInfo")))
+    return {c: _venue[c][1] for c in codes if c in _venue}
+
+
 def _kr_nxt(codes):
     """codes 의 NXT 시세. 세션별로 오늘 마지막 값을 last_good.json 에 남겨 장이 끝난 뒤에도 보여줌"""
     today = dt.datetime.now(KST).strftime("%Y%m%d")
@@ -2292,6 +2309,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(kr_frgn_top())
             if u.path == "/api/kr/foreign-rank":
                 return self._json(kr_foreign_rank())
+            if u.path == "/api/kr/venue":  # 거래 시장 구분: KRX 만 / KRX+NEXT(넥스트레이드)
+                codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:200]
+                return self._json({"rows": kr_venue(codes)})
             if u.path == "/api/kr/tick":  # 30초봉용 실시간 현재가 (3초 캐시)
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:50]
                 return self._json(cached(("kr_tick", ",".join(codes)), 3, lambda: _kr_quote(codes)))
