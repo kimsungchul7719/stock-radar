@@ -545,43 +545,59 @@ def kr_spikes():
     return {"rows": out[:40], "open": True, "fetchedAt": d["fetchedAt"]}
 
 
-_pd_wait = set()
-_pd_lock = threading.Lock()
-
-
-def _pd_fill(syms):
+def _naver_day_chg(code, day):
+    """야후 일봉에 그날이 없을 때 대신 쓰는 네이버 일봉 (종가, 등락률%)"""
     try:
-        list(_pool.map(krx_daily, syms))
-    finally:
-        with _pd_lock:
-            _pd_wait.difference_update(syms)
+        raw = urllib.request.urlopen(urllib.request.Request(
+            f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count=8&requestType=0",
+            headers={"User-Agent": UA}), timeout=10).read().decode("euc-kr", "replace")
+    except Exception:  # noqa: BLE001
+        return None, None
+    bars = [(a, float(c)) for a, c in re.findall(r'data="(\d{8})\|[^|]*\|[^|]*\|[^|]*\|([\d.]+)\|', raw)]
+    for k, (a, c) in enumerate(bars):
+        if a == day and k > 0 and bars[k - 1][1]:
+            return c, (c / bars[k - 1][1] - 1) * 100
+    return None, None
 
 
 def _with_prev_days(rows):
-    """rows 에 d1·d2 = 1일 전·2일 전 정규장 종가와 그날 등락률 (최근 거래일 기준)"""
+    """rows 에 d1·d2 = 1일 전·2일 전 정규장 종가와 그날 등락률 (최근 거래일 기준).
+    월요일이면 1일 전 = 지난 금요일, 2일 전 = 지난 목요일. 비는 칸이 없도록 일봉이 없거나 낡았으면 바로 다시 받고,
+    그래도 없으면 네이버 일봉으로 채움"""
     T = _latest_day()
     days = [d for d in _trade_days() if T and d < T]
     if len(days) < 2:
         return rows
     d1, d2 = days[-1], days[-2]
-    todo = []
+    sym = lambda r: r["code"] + (".KQ" if r.get("market") == "KOSDAQ" else ".KS")  # noqa: E731
+
+    def calc(r):
+        s = sym(r)
+        return (_official_chg(s, d1), _official_chg(s, d2)) if _cache.get(("krx_daily", s)) else ((None, None), (None, None))
+    got = {sym(r): calc(r) for r in rows}
+    # 일봉이 아직 없거나(서버를 막 켰을 때), 낡아서 그날이 빠진 종목은 지금 한꺼번에 다시 받음
+    redo = [s for s, (a, b) in got.items() if a[0] is None or b[0] is None]
+    if redo:
+        for s in redo:
+            _cache.pop(("krx_daily", s), None)
+        with ThreadPoolExecutor(max_workers=16) as ex:
+            list(ex.map(krx_daily, redo))
+        for r in rows:
+            if sym(r) in redo:
+                got[sym(r)] = calc(r)
+    # 그래도 빈 칸은 네이버 일봉으로
+    miss = [r for r in rows if None in (got[sym(r)][0][0], got[sym(r)][1][0])]
+    if miss:
+        with ThreadPoolExecutor(max_workers=16) as ex:
+            nv = dict(zip([sym(r) for r in miss], ex.map(lambda r: (_naver_day_chg(r["code"], d1), _naver_day_chg(r["code"], d2)), miss)))
+        for s, (a, b) in nv.items():
+            oa, ob = got[s]
+            got[s] = (oa if oa[0] is not None else a, ob if ob[0] is not None else b)
     out = []
     for r in rows:
-        sym = r["code"] + (".KQ" if r.get("market") == "KOSDAQ" else ".KS")
-        hit = _cache.get(("krx_daily", sym))
-        if not hit:
-            todo.append(sym)
-            out.append(r)
-            continue
-        a = _official_chg(sym, d1)
-        b = _official_chg(sym, d2)
+        a, b = got[sym(r)]
         out.append({**r, "d1": {"price": a[0], "chgPct": a[1]} if a[0] else None,
                     "d2": {"price": b[0], "chgPct": b[1]} if b[0] else None, "d1Date": d1, "d2Date": d2})
-    with _pd_lock:
-        todo = [x for x in todo if x not in _pd_wait]
-        _pd_wait.update(todo)
-    if todo:
-        threading.Thread(target=_pd_fill, args=(todo,), daemon=True).start()
     return out
 
 
