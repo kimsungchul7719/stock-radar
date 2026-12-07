@@ -220,7 +220,7 @@ def _kr_market_rows():
             if not code or code in seen:
                 continue
             seen.add(code)
-            # 정규장이 끝난 뒤엔 네이버 시세가 NEXT(넥스트레이드) 가격으로 바뀜 → 등락률 기준을 표시
+            # 정규장이 끝난 뒤엔 네이버 시세가 NXT(넥스트레이드) 가격으로 바뀜 → 등락률 기준을 표시
             o, hm = s.get("overMarketPriceInfo") or {}, (s.get("localTradedAt") or "")[11:16]
             basis = "nxt" if o.get("overPrice") and num(o.get("overPrice")) == num(s.get("closePrice")) and (hm > "15:35" or hm < "09:00") else "krx"
             out.append({"basis": basis,
@@ -855,7 +855,8 @@ def _kr_quote(codes):
 
 
 def kr_quote(codes):
-    return cached(("kr_quote", ",".join(codes)), 30, lambda: _kr_quote(codes))
+    # SOR(NXT 아침장 08:00~08:50)·NXT 저녁장(15:30~20:00) 중엔 현재가를 실시간에 가깝게 (5초)
+    return cached(("kr_quote", ",".join(codes)), 5 if _nxt_session_now() else 30, lambda: _kr_quote(codes))
 
 
 # ───────── 넥스트레이드(NXT) 아침장(08:00~08:50) · 저녁장(15:30~20:00) 등락률 — 정규장(KRX) 종가 기준 ─────────
@@ -898,11 +899,11 @@ def _nxt_session_now():
     return None
 
 
-_venue = {}  # code → (확인 시각, NEXT 거래 여부)
+_venue = {}  # code → (확인 시각, NXT 거래 여부)
 
 
 def kr_venue(codes):
-    """종목별 넥스트레이드(NEXT) 거래 여부. 네이버 시세의 overMarketPriceInfo 가 있으면 KRX+NEXT, 없으면 KRX 만"""
+    """종목별 넥스트레이드(NXT) 거래 여부. 네이버 시세의 overMarketPriceInfo 가 있으면 KRX+NXT, 없으면 KRX 만"""
     now = time.time()
     need = [c for c in codes if c not in _venue or now - _venue[c][0] > 6 * 3600]
     for i in range(0, len(need), 20):
@@ -988,11 +989,11 @@ def _kr_nxt(codes):
 
 
 def kr_nxt(codes):
-    return cached(("kr_nxt", ",".join(codes)), 25, lambda: _kr_nxt(codes))
+    return cached(("kr_nxt", ",".join(codes)), 8 if _nxt_session_now() else 25, lambda: _kr_nxt(codes))
 
 
 def kr_nxt_rank(market="all", n=600):
-    """NEXT등락순위: 거래대금 상위 n종목 중 NEXT 거래 종목의 아침장·저녁장 시세 (등락률은 정규장 종가 대비)"""
+    """NXT등락순위: 거래대금 상위 n종목 중 NXT 거래 종목의 아침장·저녁장 시세 (등락률은 정규장 종가 대비)"""
     d = cached(("kr_market_rows",), 60, _kr_market_rows)
     if not d:
         return {"error": "종목을 불러오지 못했습니다"}
@@ -1006,6 +1007,107 @@ def kr_nxt_rank(market="all", n=600):
         for r in (res.get(ses) or {}).get("rows", []):
             r["ind"] = ind.get(r["code"])
     return {**res, "total": len(codes)}
+
+
+# ───────── SOR종가추천: NXT 아침장(08:00~08:50) ─────────
+# 네이버 분봉 차트엔 아침장 분봉이 없어서, 아침장 동안 30초마다 NXT 시세를 받아 1분봉을 직접 만든다.
+_SOR_FILE = os.path.join(ROOT, "sor_samples.json")
+_sor_lock = threading.Lock()
+try:
+    with open(_SOR_FILE, encoding="utf-8") as _f:
+        _sor = json.load(_f)
+except (OSError, ValueError):
+    _sor = {"day": None, "s": {}}
+_sor_saved = [0.0]
+
+
+def _sor_universe():
+    """거래대금 상위 600종목(장 시작 전엔 시가총액 상위) 중 NXT 거래 종목"""
+    def build():
+        d = cached(("kr_market_rows",), 60, _kr_market_rows)
+        rows = (d or {}).get("rows") or []
+        live = [r for r in rows if r["volume"] > 0]
+        pool = sorted(live, key=lambda r: r["tradeValue"] or 0, reverse=True) if len(live) >= 300             else sorted(rows, key=lambda r: r["mcap"] or 0, reverse=True)
+        pool = pool[:600]
+        ven = kr_venue([r["code"] for r in pool])
+        return [r for r in pool if ven.get(r["code"])]
+    return cached(("sor_uni",), 900, build)
+
+
+def _sor_tick():
+    n = dt.datetime.now(KST)
+    m = n.hour * 60 + n.minute
+    if n.weekday() >= 5 or not 479 <= m <= 531:
+        return
+    uni = _sor_universe()
+    if not uni:
+        return
+    res = kr_nxt([r["code"] for r in uni])
+    today, now = n.strftime("%Y%m%d"), int(time.time())
+    with _sor_lock:
+        if _sor.get("day") != today:
+            _sor.clear()
+            _sor.update(day=today, s={})
+        S = _sor["s"]
+        for r in (res.get("pre") or {}).get("rows", []):
+            if r.get("status") != "OPEN" or (r.get("time") or "")[:10].replace("-", "") != today:
+                continue
+            h = S.setdefault(r["code"], [])
+            if h and h[-1][1] == r["price"] and h[-1][2] == r["volume"] and now - h[-1][0] < 50:
+                continue
+            h.append([now, r["price"], r["volume"]])
+        if now - _sor_saved[0] >= 60 or m >= 530:
+            _sor_saved[0] = now
+            try:
+                with open(_SOR_FILE, "w", encoding="utf-8") as f:
+                    json.dump(_sor, f)
+            except OSError:
+                pass
+
+
+def _sor_bars(samples):
+    """30초 표본 [epoch, 가격, 누적거래량] → 1분봉 [epoch, 시, 고, 저, 종, 거래량]"""
+    out, prev_vol = [], None
+    for t, p, v in samples:
+        mt = t - t % 60
+        dv = 0 if prev_vol is None else max(0, v - prev_vol)
+        prev_vol = v
+        if out and out[-1][0] == mt:
+            b = out[-1]
+            b[2], b[3], b[4], b[5] = max(b[2], p), min(b[3], p), p, b[5] + dv
+        else:
+            out.append([mt, (out[-1][4] if out else p), max(p, out[-1][4] if out else p), min(p, out[-1][4] if out else p), p, dv])
+    return out
+
+
+def kr_sor(market="all"):
+    """SOR종가추천 후보: NXT 아침장 시세(시·고·저·현재·거래량) + 직접 만든 1분봉 + 전날 NXT 저녁장 종가"""
+    uni = _sor_universe()
+    if not uni:
+        return {"error": "종목을 불러오지 못했습니다"}
+    if _nxt_session_now() == "pre":
+        kr_nxt([r["code"] for r in uni])
+    snaps = _keep.get("nxt") or {}
+    pre, aft = snaps.get("pre") or {}, snaps.get("after") or {}
+    day = pre.get("date")
+    if not day:
+        return {"error": "아침장 시세가 아직 없습니다 (평일 08:00~08:50에 모입니다)"}
+    info = {r["code"]: r for r in uni}
+    ind = kr_ind_map()
+    with _sor_lock:
+        S = dict(_sor.get("s") or {}) if _sor.get("day") == day else {}
+    out = []
+    for code, r in (pre.get("rows") or {}).items():
+        u = info.get(code)
+        if not u or not r.get("volume") or (market in ("KOSPI", "KOSDAQ") and u["market"] != market):
+            continue
+        eve = (aft.get("rows") or {}).get(code) if (aft.get("date") or "") < day else None
+        out.append({"code": code, "symbol": u["symbol"], "name": u["name"], "market": u["market"], "ind": ind.get(code),
+                    "base": r["base"], "price": r["price"], "open": r.get("open"), "high": r.get("high"), "low": r.get("low"),
+                    "volume": r["volume"], "nValue": r.get("tradeValue"), "status": r.get("status"), "time": r.get("time"),
+                    "eve": eve["price"] if eve else None, "bars": _sor_bars(S.get(code) or []),
+                    "jump": r.get("jump"), "from": r.get("from"), "mins": r.get("mins")})
+    return {"day": day, "rows": out, "total": len(uni), "sampled": bool(S), "fetchedAt": int(time.time())}
 
 
 def kr_nxt_universe(extra):
@@ -1056,7 +1158,7 @@ def _official_chg(sym, day):
 
 
 def _nxt_eve_day():
-    """NEXT 저녁장(15:30~20:00) 기준일: 평일 15:31 이후면 오늘, 아니면 마지막 거래일"""
+    """NXT 저녁장(15:30~20:00) 기준일: 평일 15:31 이후면 오늘, 아니면 마지막 거래일"""
     n = dt.datetime.now(KST)
     if n.weekday() < 5 and n.hour * 60 + n.minute >= 931:
         return n.strftime("%Y%m%d")
@@ -1065,7 +1167,7 @@ def _nxt_eve_day():
 
 
 def _nxt_min(code, day):
-    """NEXT 저녁장 1분봉 [epoch, 시, 고, 저, 종, 거래량] 과 정규장 종가(15:30 단일가)"""
+    """NXT 저녁장 1분봉 [epoch, 시, 고, 저, 종, 거래량] 과 정규장 종가(15:30 단일가)"""
     def fetch():
         rows = get_json(f"https://api.stock.naver.com/chart/domestic/item/{code}/minute"
                         f"?startDateTime={day}1530&endDateTime={day}2000", "https://m.stock.naver.com/") or []
@@ -1089,7 +1191,7 @@ def _nxt_min(code, day):
 
 
 def kr_nxt_close(market="all", day=None):
-    """NEXT종가추천 후보: 거래대금 상위 200종목 중 NEXT 거래 종목의 저녁장 1분봉"""
+    """NXT종가추천 후보: 거래대금 상위 200종목 중 NXT 거래 종목의 저녁장 1분봉"""
     day = day or _nxt_eve_day()
     pool = kr_finder_pool(market)
     if not day or pool.get("error"):
@@ -2002,8 +2104,52 @@ def _us_night():
     return keep("us_night", out)
 
 
+# ───────── 미국 연장 거래(프리·애프터·주간거래) 실시간: 지수는 연장 거래가 없어 대표 ETF로 대신 ─────────
+# 나스닥 → QQQ, 필라델피아 반도체 → SOXX, S&P500 → SPY. 등락률은 직전 정규장 종가 대비
+US_EXT = [("QQQ.O", "^IXIC", "나스닥(QQQ)"), ("SOXX.O", "^SOX", "필라델피아 반도체(SOXX)"), ("SPY", "^GSPC", "S&P500(SPY)")]
+_US_SES = {"PRE_MARKET": "프리마켓", "AFTER_MARKET": "애프터마켓", "DAY_MARKET": "주간거래", "DAYTIME_MARKET": "주간거래"}
+
+
+def _signed(v, cmp):
+    v = num(v)
+    if v is None:
+        return None
+    return -abs(v) if (cmp or {}).get("name") in ("FALLING", "LOWER_LIMIT") else abs(v)
+
+
+def _us_ext():
+    out = {}
+    codes = [c for c, _, _ in US_EXT]
+    try:
+        d = get_json("https://polling.finance.naver.com/api/realtime/worldstock/stock/" + ",".join(codes))
+        rows = {x.get("reutersCode"): x for x in (d or {}).get("datas", [])}
+    except Exception:  # noqa: BLE001
+        rows = {}
+    for code, idx, name in US_EXT:
+        x = rows.get(code)
+        if not x and code == "SPY":
+            x = rows.get("SPY.K")
+        if not x:
+            continue
+        o = x.get("overMarketPriceInfo") or {}
+        ses = o.get("tradingSessionType")
+        out[idx] = {
+            "etf": code.split(".")[0], "name": name,
+            "regOpen": x.get("marketStatus") == "OPEN",
+            "reg": _signed(x.get("fluctuationsRatio"), x.get("compareToPreviousPrice")),
+            "ext": _signed(o.get("fluctuationsRatio"), o.get("compareToPreviousPrice")) if o.get("overPrice") else None,
+            "extPrice": num(o.get("overPrice")), "ses": _US_SES.get(ses, ses or ""),
+            "extOpen": o.get("overMarketStatus") == "OPEN", "time": o.get("localTradedAt") or x.get("localTradedAt"),
+        }
+    return {"rows": out, "fetchedAt": int(time.time())}
+
+
+def us_ext():
+    return cached(("us_ext",), 20, _us_ext)
+
+
 def us_night():
-    r = cached(("us_night",), 120, _us_night)  # 선행지표 긴급 알림용 2분
+    r = cached(("us_night",), 60, _us_night)  # 선행지표: 1분
     if r is None and _keep.get("us_night"):
         r = {**_keep["us_night"], "open": False, "stale": True}
     return r or {"error": "미국 지표를 불러오지 못했습니다"}
@@ -2517,14 +2663,14 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(kr_frgn_top())
             if u.path == "/api/kr/foreign-rank":
                 return self._json(kr_foreign_rank())
-            if u.path == "/api/kr/nxtclose":  # NEXT종가추천: NEXT 저녁장 1분봉
+            if u.path == "/api/kr/nxtclose":  # NXT종가추천: NXT 저녁장 1분봉
                 mk, dy = qs.get("market", ["all"])[0], qs.get("day", [""])[0]
                 dy = dy if re.fullmatch(r"20\d{6}", dy) else None  # 지난 거래일 다시 보기용
                 return self._json(cached(("kr_nxt_close", mk, dy), 50, lambda: kr_nxt_close(mk, dy)))
-            if u.path == "/api/kr/nxtrank":  # NEXT등락순위50
+            if u.path == "/api/kr/nxtrank":  # NXT등락순위50
                 mk = qs.get("market", ["all"])[0]
-                return self._json(cached(("kr_nxt_rank", mk), 30, lambda: kr_nxt_rank(mk)))
-            if u.path == "/api/kr/venue":  # 거래 시장 구분: KRX 만 / KRX+NEXT(넥스트레이드)
+                return self._json(cached(("kr_nxt_rank", mk), 8 if _nxt_session_now() else 30, lambda: kr_nxt_rank(mk)))
+            if u.path == "/api/kr/venue":  # 거래 시장 구분: KRX 만 / KRX+NXT(넥스트레이드)
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:200]
                 return self._json({"rows": kr_venue(codes)})
             if u.path == "/api/kr/tick":  # 30초봉용 실시간 현재가 (3초 캐시)
@@ -2535,6 +2681,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(kr_quote(codes))
             if u.path == "/api/kr/pulse":
                 return self._json(kr_pulse())
+            if u.path == "/api/kr/sor":  # SOR종가추천: NXT 아침장
+                mk = qs.get("market", ["all"])[0]
+                return self._json(cached(("kr_sor", mk), 8 if _nxt_session_now() == "pre" else 20, lambda: kr_sor(mk)))
             if u.path == "/api/carry":
                 return self._json(kr_carry())
             if u.path == "/api/ai-status":
@@ -2545,6 +2694,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(kr_industry())
             if u.path == "/api/kr/industry-volume":
                 return self._json(kr_industry_volume(qs.get("kind", ["industry"])[0]))
+            if u.path == "/api/us/ext":  # 미국 연장 거래 실시간 (QQQ·SOXX·SPY)
+                return self._json(us_ext())
             if u.path == "/api/us/night":
                 return self._json(us_night())
             if u.path == "/api/events":
@@ -2596,6 +2747,15 @@ def main():
             chg_job_kick()
             time.sleep(600)
     threading.Thread(target=chg_loop, daemon=True).start()
+
+    def sor_loop():  # NXT 아침장(08:00~08:50) 30초마다 시세 표본 → SOR종가추천용 1분봉
+        while True:
+            try:
+                _sor_tick()
+            except Exception:  # noqa: BLE001
+                pass
+            time.sleep(30)
+    threading.Thread(target=sor_loop, daemon=True).start()
     url = f"http://localhost:{PORT}"
     print(f"주가 레이더 실행 중 → {url}  (종료: Ctrl+C)")
     if LAN:
