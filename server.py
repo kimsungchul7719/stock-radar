@@ -1022,6 +1022,58 @@ def _official_chg(sym, day):
     return None, None
 
 
+def _nxt_eve_day():
+    """NEXT 저녁장(15:30~20:00) 기준일: 평일 15:31 이후면 오늘, 아니면 마지막 거래일"""
+    n = dt.datetime.now(KST)
+    if n.weekday() < 5 and n.hour * 60 + n.minute >= 931:
+        return n.strftime("%Y%m%d")
+    days = [d for d in _trade_days() if d < n.strftime("%Y%m%d")]
+    return days[-1] if days else None
+
+
+def _nxt_min(code, day):
+    """NEXT 저녁장 1분봉 [epoch, 시, 고, 저, 종, 거래량] 과 정규장 종가(15:30 단일가)"""
+    def fetch():
+        rows = get_json(f"https://api.stock.naver.com/chart/domestic/item/{code}/minute"
+                        f"?startDateTime={day}1530&endDateTime={day}2000", "https://m.stock.naver.com/") or []
+        base, bars = None, []
+        for x in rows:
+            t = x.get("localDateTime") or ""
+            if len(t) < 12:
+                continue
+            ts = int(dt.datetime.strptime(t[:12], "%Y%m%d%H%M").replace(tzinfo=KST).timestamp())
+            if t[8:12] == "1530":
+                base = x.get("currentPrice")  # 정규장 종가 (단일가)
+                continue
+            bars.append([ts, x.get("openPrice"), x.get("highPrice"), x.get("lowPrice"), x.get("currentPrice"),
+                         x.get("accumulatedTradingVolume") or 0])
+        return {"base": base, "bars": bars}
+    live = day == dt.datetime.now(KST).strftime("%Y%m%d") and dt.datetime.now(KST).hour < 20
+    try:
+        return cached(("nxt_min", code, day), 60 if live else 3600, fetch)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def kr_nxt_close(market="all", day=None):
+    """NEXT종가추천 후보: 거래대금 상위 200종목 중 NEXT 거래 종목의 저녁장 1분봉"""
+    day = day or _nxt_eve_day()
+    pool = kr_finder_pool(market)
+    if not day or pool.get("error"):
+        return {"error": "종목을 불러오지 못했습니다"}
+    rows = pool["rows"]
+    ven = kr_venue([r["code"] for r in rows])
+    rows = [r for r in rows if ven.get(r["code"])]
+    mins = list(_pool.map(lambda r: _nxt_min(r["code"], day), rows))
+    out = []
+    for r, m in zip(rows, mins):
+        if not m or not m["bars"] or not m["base"]:
+            continue
+        out.append({"code": r["code"], "symbol": r["symbol"], "name": r["name"], "market": r["market"], "ind": r.get("ind"),
+                    "base": m["base"], "krxVolume": r["volume"], "krxValue": r["tradeValue"], "bars": m["bars"]})
+    return {"day": day, "rows": out, "total": len(rows), "fetchedAt": int(time.time())}
+
+
 def _trade_days():
     bars = krx_daily("005930.KS") or []
     return [a for a, _ in bars]
@@ -2309,6 +2361,10 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(kr_frgn_top())
             if u.path == "/api/kr/foreign-rank":
                 return self._json(kr_foreign_rank())
+            if u.path == "/api/kr/nxtclose":  # NEXT종가추천: NEXT 저녁장 1분봉
+                mk, dy = qs.get("market", ["all"])[0], qs.get("day", [""])[0]
+                dy = dy if re.fullmatch(r"20\d{6}", dy) else None  # 지난 거래일 다시 보기용
+                return self._json(cached(("kr_nxt_close", mk, dy), 50, lambda: kr_nxt_close(mk, dy)))
             if u.path == "/api/kr/venue":  # 거래 시장 구분: KRX 만 / KRX+NEXT(넥스트레이드)
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:200]
                 return self._json({"rows": kr_venue(codes)})
