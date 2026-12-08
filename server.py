@@ -244,6 +244,79 @@ def _drop_low_volume(pool, cut=0.3):
     return [r for r in pool if r["volume"] >= floor]
 
 
+def _krx_open_now():
+    n = dt.datetime.now(KST)
+    return n.weekday() < 5 and 540 <= n.hour * 60 + n.minute <= 935
+
+
+def _ses_ohlc(x, m, today):
+    """NXT 아침장(08:00~09:00)·저녁장(15:30~) 시간엔 그 장의 시·고·저·현재가. 그 장 기록이 없으면 None"""
+    o = x.get("overMarketPriceInfo") or {}
+    want = "PRE_MARKET" if m < 540 else "AFTER_MARKET" if m >= 930 else None
+    if not want or o.get("tradingSessionType") != want or (o.get("localTradedAt") or "")[:10] != today:
+        return None
+    op, hi, lo, c = (num(o.get(k)) for k in ("openPrice", "highPrice", "lowPrice", "overPrice"))
+    if not (op and hi and lo and c):
+        return None
+    fr = num(o.get("fluctuationsRatio"))
+    if (o.get("compareToPreviousPrice") or {}).get("name") in ("FALLING", "LOWER_LIMIT"):
+        fr = -abs(fr)
+    return {"open": op, "high": hi, "low": lo, "close": c, "chgPct": fr,
+            "ses": "pre" if want == "PRE_MARKET" else "after"}
+
+
+def _ohlc_chunk(chunk, live=False):
+    """live=True: 캔들챠트순위용 — NXT 아침장·저녁장 중엔 그 장 캔들, 정규장 중·장 기록이 없으면 정규장 캔들"""
+    def load():
+        d = get_json("https://polling.finance.naver.com/api/realtime/domestic/stock/" + ",".join(chunk))
+        out = {}
+        n = dt.datetime.now(KST)
+        m, today = n.hour * 60 + n.minute, n.strftime("%Y-%m-%d")
+        for x in (d or {}).get("datas", []):
+            if live:
+                so = _ses_ohlc(x, m, today)
+                if so:
+                    out[x.get("itemCode")] = so
+                    continue
+            o, h, lo = (num(x.get(k + "PriceRaw") or x.get(k + "Price")) for k in ("open", "high", "low"))
+            if o and h and lo:
+                c = num(x.get("closePriceRaw") or x.get("closePrice"))
+                diff = num(x.get("compareToPreviousClosePriceRaw") or x.get("compareToPreviousClosePrice"))
+                if (x.get("compareToPreviousPrice") or {}).get("name") in ("FALLING", "LOWER_LIMIT"):
+                    diff = -abs(diff)
+                out[x.get("itemCode")] = {"open": o, "high": h, "low": lo, "close": c,
+                                          "chgPct": (diff / (c - diff) * 100) if c - diff else 0, "ses": "krx"}
+        return out
+    try:
+        # 장중(정규장, 캔들챠트순위는 NXT 아침·저녁장 포함)엔 실시간에 가깝게 (5초), 그 밖엔 30초
+        fast = _krx_open_now() or (live and _nxt_session_now())
+        return cached(("kr_ohlc", live, ",".join(chunk)), 5 if fast else 30, load) or {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _ohlc_map(codes, live=False):
+    m = {}
+    for part in _pool.map(lambda c: _ohlc_chunk(c, live), [codes[i:i + 20] for i in range(0, len(codes), 20)]):
+        m.update(part)
+    return m
+
+
+def _with_ohlc(rows, live=False):
+    """순위 종목에 캔들용 시가·고가·저가·현재가를 붙임 (기본: 오늘 정규장) — 네이버 실시간 시세 20종목씩.
+    live=True 면 NXT 아침·저녁장 중엔 그 장 캔들로 (현재가·등락률은 정규장 그대로)"""
+    m = _ohlc_map([r["code"] for r in rows], live)
+    out = []
+    for r in rows:
+        o = m.get(r["code"])
+        if not o:
+            out.append({k: v for k, v in r.items() if k != "ohlc"} if live else r)
+            continue
+        r = {**r, "ohlc": o}
+        out.append(r)
+    return out
+
+
 def _kr_rank(key, market="all", n=100):
     d = cached(("kr_market_rows",), 60, _kr_market_rows)
     if not d:
@@ -252,10 +325,70 @@ def _kr_rank(key, market="all", n=100):
     if key == "chgPct":  # 등락률 순위: 거래가 없는(거래정지 등) 종목 제외
         pool = [r for r in pool if r["volume"] > 0 and r["price"] > 0]
     pool = _drop_low_volume(pool)
-    rows = sorted(pool, key=lambda r: r[key], reverse=True)[:n]
+    pool = [r for r in pool if abs(r["chgPct"]) <= KR_LIMIT]
+    pool = [r for r in pool if r["price"] > KR_MIN_PRICE]  # 1만원 이하 저가주 제외
+    pool = _drop_thin_laggards(pool)
+    rows = sorted(pool, key=lambda r: r[key], reverse=True)[:n + 30]
     ind = kr_ind_map()
     rows = _with_prev_days(_with_streak([{**r, "ind": ind.get(r["code"])} for r in rows]))
+    rows = [r for r in rows if not _no_limit(r)][:n]
+    rows = _with_ohlc(rows)
     return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"]}
+
+
+KR_MIN_PRICE = 10000  # 순위에서 뺄 저가주 기준 (이 가격 이하)
+
+
+def _kr_excl():
+    """모든 메뉴 종목 목록에서 뺄 종목코드: 1만원 이하 · 거래량·등락률이 함께 하위 30% · 가격제한폭(±30%) 초과(정리매매·신규상장)"""
+    def load():
+        d = cached(("kr_market_rows",), 60, _kr_market_rows)
+        if not d:
+            return None
+        rows = d["rows"]
+        keep = {r["code"] for r in _drop_thin_laggards([r for r in rows if r["volume"] > 0])}
+        return sorted(r["code"] for r in rows
+                      if r["price"] <= KR_MIN_PRICE or abs(r["chgPct"]) > KR_LIMIT
+                      or (r["volume"] > 0 and r["code"] not in keep))
+    return set(cached(("kr_excl",), 60, load) or [])
+
+
+# 사용자 종목(보유·관심)이 아닌 '메뉴 목록' API — 응답의 종목 목록에서 _kr_excl() 종목을 뺌
+EXCL_PATHS = {"/api/kr/finder", "/api/kr/chg100", "/api/kr/foreign-rank", "/api/kr/frgn-top", "/api/kr/nxtclose",
+              "/api/kr/nxtrank", "/api/kr/sor", "/api/kr/spikes", "/api/kr/sobujang", "/api/kr/sector",
+              "/api/kr/industry-volume", "/api/kr/trade-top", "/api/kr/volume-top", "/api/kr/chg-top",
+              "/api/kr/candle-pool", "/api/kr/candle50"}
+
+
+DAY_PATHS = {"/api/kr/trade-top", "/api/kr/volume-top", "/api/kr/chg-top", "/api/kr/watch-rank",
+             "/api/kr/candle-pool", "/api/kr/candle50"}
+
+
+def _drop_excl(obj, ex):
+    if isinstance(obj, list):
+        return [_drop_excl(x, ex) for x in obj
+                if not (isinstance(x, dict) and isinstance(x.get("code"), str) and x["code"] in ex)]
+    if isinstance(obj, dict):
+        return {k: _drop_excl(v, ex) for k, v in obj.items()}
+    return obj
+
+
+def _drop_thin_laggards(pool, cut=0.3):
+    """거래량 하위 30% 이면서 등락률도 하위 30% 인 종목 제외"""
+    if len(pool) < 10:
+        return pool
+    vols = sorted(r["volume"] for r in pool)
+    chgs = sorted(r["chgPct"] for r in pool)
+    vf, cf = vols[int(len(vols) * cut)], chgs[int(len(chgs) * cut)]
+    return [r for r in pool if not (r["volume"] < vf and r["chgPct"] <= cf)]
+
+
+KR_LIMIT = 30.5  # 국내 정규장 하루 가격제한폭 ±30% (호가 단위 반올림 여유)
+
+
+def _no_limit(r):
+    """가격제한폭(±30%)을 넘은 날이 최근 3거래일 안에 있으면 정리매매(상장폐지 전)·신규상장처럼 제한폭이 없는 종목 → 순위에서 뺌"""
+    return any(x and abs(x.get("chgPct") or 0) > KR_LIMIT for x in (r, r.get("d1"), r.get("d2")))
 
 
 # 종목코드 → 업종 이름 (네이버 업종 구성 종목). 하루 한 번 뒤에서 새로 만들고, 그동안은 지난 값 사용
@@ -608,6 +741,147 @@ def kr_chg_top(market="all"):
     return _kr_rank("chgPct", market)
 
 
+def _candle_score(o):
+    """캔들 모양 점수 (화면 ckScore 와 같은 식): 범위 중 현재가 위치 60 + 시가 대비 몸통 ±30 − 윗꼬리 20"""
+    P, O = o["close"], o["open"] or o["close"]
+    H, L = max(o["high"] or P, P), min(o["low"] or P, P)
+    pos = (P - L) / (H - L) if H > L else 1
+    body, wick = P / O - 1, (H - P) / P
+    return pos * 60 + max(-1, min(1, body / 0.1)) * 30 - min(1, wick / 0.05) * 20
+
+
+def kr_candle50(market="all", n=50):
+    """정규장 캔들순위50: 거래대금 상위 300종목(제외 기준 적용) 중 오늘 정규장 캔들 점수 상위 50"""
+    def load():
+        d = cached(("kr_market_rows",), 60, _kr_market_rows)
+        if not d:
+            return {"error": "순위를 불러오지 못했습니다"}
+        pool = [r for r in d["rows"] if (market not in ("KOSPI", "KOSDAQ") or r["market"] == market)
+                and r["volume"] > 0 and r["price"] > KR_MIN_PRICE and abs(r["chgPct"]) <= KR_LIMIT]
+        pool = _drop_low_volume(_drop_thin_laggards(pool))
+        top = _with_ohlc(sorted(pool, key=lambda r: r["tradeValue"], reverse=True)[:300])
+        top = sorted((r for r in top if r.get("ohlc") and r["ohlc"].get("close")),
+                     key=lambda r: _candle_score(r["ohlc"]), reverse=True)[:n + 15]
+        ind = kr_ind_map()
+        rows = _with_prev_days(_with_streak([{**r, "ind": ind.get(r["code"])} for r in top]))
+        rows = [r for r in rows if not _no_limit(r)][:n]
+        return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"]}
+    return cached(("kr_candle50", market), 20, load)
+
+
+# ───────── 상승률 변동폭순위50: 10초 새 등락률이 갑자기 크게 바뀐 종목 (아침 8시 ~ 저녁 8시, 5초마다 전 종목 표본) ─────────
+JUMP_ALERT = 2.0     # 10초 새 등락률이 ±2%p 넘게 바뀌면 긴급 경보 후보
+_jump = {"hist": {}, "rows": [], "events": [], "at": 0, "ses": None}
+_jump_lock = threading.Lock()
+
+
+def _jump_universe():
+    """감시 종목: 1만원 이하·거래량 하위 30%·거래량과 등락률이 함께 하위 30%·가격제한폭 초과 종목을 뺀 코스피·코스닥 전 종목"""
+    def load():
+        d = cached(("kr_market_rows",), 60, _kr_market_rows)
+        if not d:
+            return None
+        pool = [r for r in d["rows"] if r["volume"] > 0 and r["price"] > KR_MIN_PRICE and abs(r["chgPct"]) <= KR_LIMIT]
+        pool = _drop_low_volume(_drop_thin_laggards(pool))
+        ind = kr_ind_map()
+        return {r["code"]: {"code": r["code"], "name": r["name"], "market": r["market"], "symbol": r["symbol"],
+                            "ind": ind.get(r["code"]), "tradeValue": r["tradeValue"], "volume": r["volume"]} for r in pool}
+    return cached(("jump_uni",), 300, load) or {}
+
+
+def _jump_px(x, m):
+    """지금 열린 장의 가격·등락률: NXT 아침장(08:00~)·저녁장(15:30~)이면 NXT, 정규장이면 KRX. 거래 안 되는 시간이면 None"""
+    o = x.get("overMarketPriceInfo") or {}
+    if (m < 540 or m >= 930) and o.get("overMarketStatus") == "OPEN" and o.get("tradingSessionType") in ("PRE_MARKET", "AFTER_MARKET"):
+        p = num(o.get("overPrice"))
+        fr = num(o.get("fluctuationsRatio"))
+        if (o.get("compareToPreviousPrice") or {}).get("name") in ("FALLING", "LOWER_LIMIT"):
+            fr = -abs(fr)
+        return (p, fr, "pre" if o["tradingSessionType"] == "PRE_MARKET" else "after") if p else None
+    if 540 <= m < 930 and x.get("marketStatus") == "OPEN":
+        c = num(x.get("closePriceRaw") or x.get("closePrice"))
+        diff = num(x.get("compareToPreviousClosePriceRaw") or x.get("compareToPreviousClosePrice"))
+        if (x.get("compareToPreviousPrice") or {}).get("name") in ("FALLING", "LOWER_LIMIT"):
+            diff = -abs(diff)
+        return (c, diff / (c - diff) * 100 if c - diff else 0, "krx") if c else None
+    return None
+
+
+def _jump_tick():
+    n = dt.datetime.now(KST)
+    m = n.hour * 60 + n.minute
+    if n.weekday() >= 5 or not (480 <= m <= 1200):
+        return
+    uni = _jump_universe()
+    codes = list(uni)
+    if not codes:
+        return
+
+    def get(chunk):
+        try:
+            return get_json("https://polling.finance.naver.com/api/realtime/domestic/stock/" + ",".join(chunk)).get("datas", [])
+        except Exception:  # noqa: BLE001
+            return []
+    datas = [x for part in _pool.map(get, [codes[i:i + 200] for i in range(0, len(codes), 200)]) for x in part]
+    now = time.time()
+    rows, events, ses_seen = [], [], set()
+    with _jump_lock:
+        H = _jump["hist"]
+        for x in datas:
+            code = x.get("itemCode")
+            px = _jump_px(x, m)
+            if not code or not px or code not in uni:
+                continue
+            p, chg, ses = px
+            ses_seen.add(ses)
+            h = H.setdefault(code, [])
+            h.append((now, p, chg))
+            while h and now - h[0][0] > 75:
+                h.pop(0)
+            old10 = next((s for s in reversed(h) if now - s[0] >= 9), None)
+            if not old10 or now - old10[0] > 25:   # 10초 전 표본이 없거나 너무 오래됨(장 시작 직후·끊김)
+                continue
+            old60 = next((s for s in reversed(h) if now - s[0] >= 55), None)
+            d10 = chg - old10[2]
+            r = {**uni[code], "price": p, "chgPct": chg, "ses": ses, "d10": d10, "from": old10[1],
+                 "secs": round(now - old10[0]), "d60": (chg - old60[2]) if old60 else None}
+            rows.append(r)
+            if abs(d10) >= JUMP_ALERT:
+                events.append({**r, "t": int(now)})
+        rows.sort(key=lambda r: abs(r["d10"]), reverse=True)
+        _jump["rows"] = [r for r in rows if r["d10"]][:50]
+        _jump["events"] = [e for e in _jump["events"] if now - e["t"] <= 180] + events
+        _jump["at"] = int(now)
+        _jump["ses"] = "after" if "after" in ses_seen else "pre" if "pre" in ses_seen else "krx" if ses_seen else None
+        for code in [c for c, h in H.items() if h and now - h[-1][0] > 300]:
+            del H[code]
+
+
+def kr_jump():
+    with _jump_lock:
+        return {"rows": list(_jump["rows"]), "events": list(_jump["events"]), "at": _jump["at"], "fetchedAt": _jump["at"],
+                "ses": _jump["ses"], "alert": JUMP_ALERT, "day": dt.datetime.now(KST).strftime("%Y%m%d")}
+
+
+CANDLE_SRC = {"tv": ("tradeValue", "거래대금"), "vr": ("volume", "거래량"), "cr": ("chgPct", "등락률")}
+
+
+def kr_candle_pool(market="all", src="all"):
+    """정규장 캔들챠트순위100: 오늘 정규장순위100(거래대금·거래량·등락률) 종목을 합쳐 줌 — 캔들 순위 정렬은 화면에서"""
+    keys = [src] if src in CANDLE_SRC else list(CANDLE_SRC)
+    seen, rows, fetched = {}, [], 0
+    for k in keys:
+        d = _kr_rank(CANDLE_SRC[k][0], market)
+        fetched = max(fetched, d.get("fetchedAt") or 0)
+        for r in d.get("rows") or []:
+            if r["code"] in seen:
+                seen[r["code"]]["src"].append(CANDLE_SRC[k][1])
+                continue
+            seen[r["code"]] = {**r, "src": [CANDLE_SRC[k][1]]}
+            rows.append(seen[r["code"]])
+    return {"rows": _with_ohlc(rows, live=True), "total": len(rows), "fetchedAt": fetched}
+
+
 def kr_finder_pool(market="all", n=200):
     """자동관심종목찾기 후보: 거래가 충분한 종목(거래량 하위 30% 제외, 거래대금 30억 이상)을 거래대금 순으로 n개"""
     d = cached(("kr_market_rows",), 60, _kr_market_rows)
@@ -630,6 +904,7 @@ def kr_watch_rank(codes, market="all"):
     pool = [r for r in d["rows"] if r["code"] in want and (market not in ("KOSPI", "KOSDAQ") or r["market"] == market)]
     ind = kr_ind_map()
     rows = _with_prev_days(_with_streak(sorted(({**r, "ind": ind.get(r["code"])} for r in pool), key=lambda r: r["chgPct"], reverse=True)))
+    rows = _with_ohlc(rows)
     return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"]}
 
 
@@ -805,6 +1080,8 @@ def _kr_quote(codes):
             code, st = x.get("itemCode"), x.get("marketStatus")
             seen_over.append((code, x.get("overMarketPriceInfo")))
             out[code] = {"price": krx, "prev": krx - diff, "status": st, "time": x.get("localTradedAt")}
+            for k in ("open", "high", "low"):  # 정규장 시·고·저 (장 전엔 '-' → 0)
+                out[code][k] = num(x.get(k + "PriceRaw") or x.get(k + "Price"))
             o = x.get("overMarketPriceInfo") or {}
             nowk = dt.datetime.now(KST)
             pre_gap = (o.get("tradingSessionType") == "PRE_MARKET" and o.get("overMarketStatus") != "OPEN"
@@ -826,6 +1103,7 @@ def _kr_quote(codes):
                     chg = (op / base - 1) * 100 if base else 0
                 out[code]["nxt"] = {"price": op, "session": "pre" if pre else "after",
                                     "time": o.get("localTradedAt"), "chgPct": chg,
+                                    "open": num(o.get("openPrice")), "high": num(o.get("highPrice")), "low": num(o.get("lowPrice")),
                                     **({"closed": True} if pre_gap else {})}
             if st != "OPEN" and not kr_settling():
                 closed[code] = code + (".KQ" if (x.get("stockExchangeType") or {}).get("code") == "KQ" else ".KS")
@@ -2106,7 +2384,8 @@ def _us_night():
 
 # ───────── 미국 연장 거래(프리·애프터·주간거래) 실시간: 지수는 연장 거래가 없어 대표 ETF로 대신 ─────────
 # 나스닥 → QQQ, 필라델피아 반도체 → SOXX, S&P500 → SPY. 등락률은 직전 정규장 종가 대비
-US_EXT = [("QQQ.O", "^IXIC", "나스닥(QQQ)"), ("SOXX.O", "^SOX", "필라델피아 반도체(SOXX)"), ("SPY", "^GSPC", "S&P500(SPY)")]
+US_EXT = [("QQQ.O", "^IXIC", "나스닥(QQQ)"), ("SOXX.O", "^SOX", "필라델피아 반도체(SOXX)"), ("SPY", "^GSPC", "S&P500(SPY)"),
+          ("SKHY.O", "SKHY", "SK하이닉스 ADR(SKHY)")]  # SK하이닉스 미국 상장 ADR
 _US_SES = {"PRE_MARKET": "프리마켓", "AFTER_MARKET": "애프터마켓", "DAY_MARKET": "주간거래", "DAYTIME_MARKET": "주간거래"}
 
 
@@ -2134,7 +2413,7 @@ def _us_ext():
         o = x.get("overMarketPriceInfo") or {}
         ses = o.get("tradingSessionType")
         out[idx] = {
-            "etf": code.split(".")[0], "name": name,
+            "etf": code.split(".")[0], "name": name, "price": num(x.get("closePrice")),
             "regOpen": x.get("marketStatus") == "OPEN",
             "reg": _signed(x.get("fluctuationsRatio"), x.get("compareToPreviousPrice")),
             "ext": _signed(o.get("fluctuationsRatio"), o.get("compareToPreviousPrice")) if o.get("overPrice") else None,
@@ -2494,6 +2773,14 @@ class Handler(SimpleHTTPRequestHandler):
         super().log_message(fmt, *args)
 
     def _json(self, obj, code=200):
+        if (code == 200 and isinstance(obj, dict) and "rows" in obj and "day" not in obj
+                and urllib.parse.urlparse(self.path).path in DAY_PATHS):
+            obj = {**obj, "day": _latest_day()}  # 화면 제목 옆 날짜(요일) 표시용: 이 순위가 어느 거래일 것인지
+        if code == 200 and urllib.parse.urlparse(self.path).path in EXCL_PATHS:
+            try:
+                obj = _drop_excl(obj, _kr_excl())
+            except Exception:  # noqa: BLE001
+                pass
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -2635,6 +2922,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(kr_screen(codes))
             if u.path == "/api/kr/sector":
                 return self._json(kr_sector(qs.get("group", ["반도체"])[0]))
+            if u.path == "/api/kr/excl":  # 메뉴 목록에서 뺄 종목코드 (화면에서 직접 고르는 추천 목록용)
+                return self._json({"codes": sorted(_kr_excl()), "minPrice": KR_MIN_PRICE})
             if u.path == "/api/kr/trade-top":
                 return self._json(kr_trade_top(qs.get("market", ["all"])[0]))
             if u.path == "/api/kr/volume-top":
@@ -2654,6 +2943,16 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(kr_chg100(b if re.fullmatch(r"\d{8}", b or "") else None))
             if u.path == "/api/kr/finder":
                 return self._json(kr_finder_pool(qs.get("market", ["all"])[0]))
+            if u.path == "/api/kr/ohlc":  # 순위표 캔들 실시간 갱신용 (정규장 시·고·저·현재가)
+                codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:400]
+                m = _ohlc_map(codes, qs.get("live", [""])[0] == "1")
+                return self._json({"rows": m, "fetchedAt": int(time.time()), "open": _krx_open_now()})
+            if u.path == "/api/kr/jump":  # 상승률 변동폭순위50
+                return self._json(kr_jump())
+            if u.path == "/api/kr/candle50":  # 정규장 캔들순위50
+                return self._json(kr_candle50(qs.get("market", ["all"])[0]))
+            if u.path == "/api/kr/candle-pool":  # 정규장 캔들챠트순위100
+                return self._json(kr_candle_pool(qs.get("market", ["all"])[0], qs.get("src", ["all"])[0]))
             if u.path == "/api/kr/chg-top":
                 return self._json(kr_chg_top(qs.get("market", ["all"])[0]))
             if u.path == "/api/kr/inv-rank":
@@ -2756,6 +3055,15 @@ def main():
                 pass
             time.sleep(30)
     threading.Thread(target=sor_loop, daemon=True).start()
+
+    def jump_loop():  # 상승률 변동폭순위50: 08:00~20:00 5초마다 전 종목 시세 표본
+        while True:
+            try:
+                _jump_tick()
+            except Exception:  # noqa: BLE001
+                pass
+            time.sleep(5)
+    threading.Thread(target=jump_loop, daemon=True).start()
     url = f"http://localhost:{PORT}"
     print(f"주가 레이더 실행 중 → {url}  (종료: Ctrl+C)")
     if LAN:
