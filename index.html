@@ -255,6 +255,13 @@ tbody tr.click:hover{background:var(--sunk)}
 tr.rkhit>td{background:#fef9c3 !important;transition:background .3s}tr.rkhit{outline:3px solid #f59e0b;outline-offset:-3px}
 .vtog{border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:6px;font-size:11.5px;font-weight:700;padding:1px 7px;margin-bottom:3px;cursor:pointer;white-space:nowrap}
 .vtog.nx{border-color:#fdba74;background:#fff7ed;color:#c2410c}.vtog:hover{filter:brightness(.95)}
+#watchBody .wpx{display:flex;justify-content:flex-end;align-items:baseline;gap:6px;white-space:nowrap;line-height:1.45}
+#watchBody .wpx b{font-size:13.5px}#watchBody .wpx+.wpx b{font-size:12.5px}
+#watchBody .wl{font-size:10.5px;font-weight:700;padding:0 5px;border-radius:5px;line-height:16px;white-space:nowrap}
+#watchBody .wl.k{background:#eff6ff;color:#2563eb}#watchBody .wl.n{background:#fef2f2;color:#dc2626}
+#watchBody .wpc{display:flex;justify-content:flex-end;align-items:center;gap:5px;white-space:nowrap;font-weight:700;font-size:13px;line-height:1.5}
+.nxo{display:inline-flex;flex-direction:column;align-items:center;border-radius:8px;padding:3px 9px;margin-bottom:4px;font-weight:800;font-size:15px;color:#fff;line-height:1.25;white-space:nowrap}
+.nxo small{font-size:10.5px;font-weight:700;opacity:.95}.nxo.up{background:#dc2626}.nxo.down{background:#2563eb}
 .findbox .fe{padding:10px;color:var(--ink-3);font-size:13px}
 .jumpbar{display:flex;align-items:center;gap:10px;padding:8px 16px 10px;position:sticky;top:0;z-index:25;background:var(--card);border-bottom:1px solid var(--line)}
 @media (max-width:760px){.jumpbar{position:static;flex-wrap:wrap}}
@@ -1153,7 +1160,7 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
   <div class="card"><div class="ch"><h2>관심종목 알림</h2><span class="sub">국내·미국 함께 관리 · 자동 매수/매도 시점 도달 시 알림</span>
     <form class="search" id="addForm" autocomplete="off" style="flex:0 1 380px;position:relative"><input id="addInput" placeholder="🔍 종목찾기 (이름·코드·티커: 삼성, 005930, AAPL …)" aria-label="종목 찾아서 관심종목 추가" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="findList"><button class="btn sm" type="submit">추가</button><div class="findbox" id="findList" role="listbox" hidden></div></form><button class="btn ghost sm" id="watchReload">새로고침</button></div>
     <div class="jumpbar"><form class="search" id="jumpForm" autocomplete="off" role="search" style="position:relative;flex:1"><input id="jumpInput" placeholder="📍 종목이동 — 내 관심종목에서 종목 이름·코드나 섹터 이름을 치면 그 위치로 이동 (예: 하이닉스, 005930, 로봇, 양자암호)" aria-label="관심종목 위치로 이동" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="jumpList"><button class="btn ghost sm" type="submit">이동</button><div class="findbox" id="jumpList" role="listbox" hidden></div></form><span class="sub" id="jumpCount"></span></div>
-    <div class="cb tw" id="watchWrap"><table><thead><tr><th class="l">종목</th><th>현재가</th><th>등락</th><th>신호</th><th>내 목표 매수가</th><th>6개월 최저가</th><th>자동 1차 매수가</th><th>자동 1차 매도가</th><th>내 목표 매도가</th><th></th></tr></thead><tbody id="watchBody"></tbody></table></div>
+    <div class="cb tw" id="watchWrap"><table><thead><tr><th class="l">종목</th><th>현재가</th><th>등락</th><th class="l">오늘 캔들</th><th>신호</th><th>내 목표 매수가</th><th>6개월 최저가</th><th>자동 1차 매수가</th><th>자동 1차 매도가</th><th>내 목표 매도가</th><th></th></tr></thead><tbody id="watchBody"></tbody></table></div>
     <div class="hbar" id="watchHbar" aria-label="관심종목 표 좌우 이동바"><span class="hbl">◀ 좌우로 밀어서 오른쪽 칸 보기 ▶</span><div class="hbs" id="watchHbs"><div id="watchHbi"></div></div></div>
   </div>
   <div class="card" id="grpCard"><div class="ch"><h2>주요 종목군 TOP 3</h2><span class="sub" id="grpSub">매수 신호 점수 · 시가총액 기준</span><button class="btn ghost sm" id="grpReload">새로 분석</button></div>
@@ -2546,18 +2553,34 @@ const renderTradeTop=()=>RANKS.forEach(R=>R.render());
 let tvTimer=null;
 function tvAuto(on){clearInterval(tvTimer);tvTimer=on?setInterval(()=>{if(!document.hidden)loadTradeTop();},60000):null;}
 
+/* 관심종목: 정규장(KRX)·NXT 가격을 따로 + NXT 아침장 08:00 시작 순간 급등·급락 박스 */
+var NXO_PCT=3;  // 아침 08:00 시작가가 전날 정규장 종가보다 이만큼(%) 이상 벌어지면 '시작 급변'
+var NXO=store.get("nxOpen",{day:"",m:{}});
+const nxoDay=()=>new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Seoul"});
+function nxoNote(s,q){if(!q||!q.nxt||q.nxt.session!=="pre"||!q.nxt.open)return;const day=(q.nxt.time||"").slice(0,10)||nxoDay();if(day!==nxoDay())return;
+  const base=q.status==="OPEN"?q.prev:q.price;if(!base)return;
+  if(NXO.day!==day)NXO={day,m:{}};const c=codeOf(s);if(NXO.m[c]&&NXO.m[c].open===q.nxt.open)return;
+  NXO.m[c]={open:q.nxt.open,base,gap:(q.nxt.open/base-1)*100,t:q.nxt.time||""};store.set("nxOpen",NXO);}
+function nxoOf(s){if(!NXO||NXO.day!==nxoDay())return null;const r=NXO.m[codeOf(s)];return r&&Math.abs(r.gap)>=NXO_PCT?r:null;}
+function wNxOf(d){const q=d&&d.nx;if(!q)return null;if(q.nxt&&q.nxt.price)return {p:q.nxt.price,c:q.nxt.chgPct,live:!q.nxt.closed,lab:q.nxt.session==="pre"?"아침장":"저녁장"};
+  if(q.nxtPrev&&q.nxtPrev.price&&q.status!=="OPEN")return {p:q.nxtPrev.price,c:q.nxtPrev.chgPct,live:false,lab:"저녁장 종가"};return null;}
+function wPxCell(d,s){if(!isKR(s))return fmtP(d.price,s);const q=d.nx,open=q&&q.status==="OPEN",n=wNxOf(d);
+  return `<div class="wpx"><span class="wl k">${open?"● 정규장":"정규장 종가"}</span><b class="pxk">${fmtP(d.price,s)}</b></div>${n?`<div class="wpx"><span class="wl n">${n.live?"● ":""}NXT ${n.lab}</span><b class="pxn">${fmtP(n.p,s)}</b></div>`:""}`;}
+function wChgCell(d,s){if(!isKR(s))return `<span class="${cls(d.chg)}">${fmtPct(d.chg)}</span>`;const n=wNxOf(d),o=nxoOf(s);
+  const box=o?`<div class="nxo ${o.gap>0?"up":"down"}" title="NXT 아침장 08:00 시작가 ${fmtP(o.open,s)} · 전날 정규장 종가 ${fmtP(o.base,s)} 대비">${o.gap>0?"▲":"▼"} ${fmtPct(o.gap,false)}<small>08:00 시작 ${o.gap>0?"급등":"급락"}</small></div>`:"";
+  return `${box}<div class="wpc ${cls(d.chg)}"><span class="wl k">정규</span>${fmtPct(d.chg)}</div>${n?`<div class="wpc ${cls(n.c)}"><span class="wl n">NXT</span>${fmtPct(n.c,false)}</div>`:""}`;}
 function renderWatch(){
   if(grpAt||grpBusy)renderGroups();
   renderTradeTop();
   const tb=document.getElementById("watchBody");
-  if(!watch.length){tb.innerHTML=`<tr><td colspan="10" class="empty">위 입력칸이나 추천 카드의 "관심 추가"로 종목을 넣으세요.</td></tr>`;return;}
+  if(!watch.length){tb.innerHTML=`<tr><td colspan="11" class="empty">위 입력칸이나 추천 카드의 "관심 추가"로 종목을 넣으세요.</td></tr>`;return;}
   let lastGrp=null;
   const grpHead=w=>{const g=grpOf(w.s)||"그 외 관심종목";if(g===lastGrp)return "";lastGrp=g;const n=watch.filter(x=>(grpOf(x.s)||"그 외 관심종목")===g).length;
-    return `<tr class="wgrp"><td colspan="10" class="l" style="background:var(--sunk);font-weight:700;font-size:13px;padding-top:10px;padding-bottom:8px">${esc(g)} <span class="cd" style="display:inline;font-weight:400">${n}종목</span></td></tr>`;};
+    return `<tr class="wgrp"><td colspan="11" class="l" style="background:var(--sunk);font-weight:700;font-size:13px;padding-top:10px;padding-bottom:8px">${esc(g)} <span class="cd" style="display:inline;font-weight:400">${n}종목</span></td></tr>`;};
   tb.innerHTML=watch.map((w,i)=>grpHead(w)+(()=>{const d=wdata[w.s];
-    if(!d)return `<tr><td class="l">${wName(w.s)}${wdelBtn(w.s)}</td><td colspan="9" class="l muted">불러오는 중…</td></tr>`;
-    if(d.error)return `<tr><td class="l">${wName(w.s)}${briefBtn(w.s)}${tpBtn(w.s)}${rankBtns(w.s)}${wdelBtn(w.s)}${memoOf(w.s)}</td>${(q=>q?`<td class="num">${fmtP(q.price,w.s)}</td><td class="num ${cls(q.chg)}">${fmtPct(q.chg)}</td><td class="l muted" title="${esc(d.error)}">분석 불가</td>`:`<td colspan="3" class="l muted">${esc(d.error)}</td>`)(nxOnly(w.s))}<td>${buyCell(w,i)}</td>${lowCell(d,w.s)}<td class="num muted">-</td><td class="num muted">-</td><td><input class="tg" data-tg="sell" data-i="${i}" inputmode="decimal" value="${w.sell??""}" placeholder="-" aria-label="내 목표 매도가"></td><td>${delCell(w,i)}</td></tr>`;
-    return `<tr class="click" data-an="${w.s}"><td class="l">${wName(w.s,d)}${briefBtn(w.s)}${tpBtn(w.s)}${rankBtns(w.s)}${wdelBtn(w.s)}${memoOf(w.s)}</td><td class="num${nearBuy(w,d)?" nearbuy":""}"${nearBuy(w,d)?` title="내 목표 매수가 ${fmtP(w.buy,w.s)}까지 ${d.price<=w.buy?"도달":fmtPct(w.buy/d.price-1)} (${NEAR_PCT}% 이내)"`:""}>${fmtP(d.price,w.s)}${d.nx&&d.nx.nxt&&d.nx.nxt.price?`<div class="cd" style="color:#7c3aed" title="참고: NXT ${d.nx.nxt.session==="pre"?"아침장":"저녁장"} 가격 (현재가는 정규장 가격)">NXT가 ${fmtP(d.nx.nxt.price,w.s)}</div>`:""}</td><td class="num ${cls(d.chg)}">${fmtPct(d.chg)}${dTag(d)}</td><td><span class="pill ${d.level}">${LV[d.level]}</span></td>
+    if(!d)return `<tr><td class="l">${wName(w.s)}${wdelBtn(w.s)}</td><td colspan="10" class="l muted">불러오는 중…</td></tr>`;
+    if(d.error)return `<tr><td class="l">${wName(w.s)}${briefBtn(w.s)}${tpBtn(w.s)}${rankBtns(w.s)}${wdelBtn(w.s)}${memoOf(w.s)}</td>${(q=>q?`<td class="num">${fmtP(q.price,w.s)}</td><td class="num ${cls(q.chg)}">${fmtPct(q.chg)}</td><td class="l muted" title="${esc(d.error)}">분석 불가</td>`:`<td colspan="3" class="l muted">${esc(d.error)}</td>`)(nxOnly(w.s))}<td class="l muted">-</td><td>${buyCell(w,i)}</td>${lowCell(d,w.s)}<td class="num muted">-</td><td class="num muted">-</td><td><input class="tg" data-tg="sell" data-i="${i}" inputmode="decimal" value="${w.sell??""}" placeholder="-" aria-label="내 목표 매도가"></td><td>${delCell(w,i)}</td></tr>`;
+    return `<tr class="click" data-an="${w.s}"><td class="l">${wName(w.s,d)}${briefBtn(w.s)}${tpBtn(w.s)}${rankBtns(w.s)}${wdelBtn(w.s)}${memoOf(w.s)}</td><td class="num${nearBuy(w,d)?" nearbuy":""}"${nearBuy(w,d)?` title="내 목표 매수가 ${fmtP(w.buy,w.s)}까지 ${d.price<=w.buy?"도달":fmtPct(w.buy/d.price-1)} (${NEAR_PCT}% 이내)"`:""}>${wPxCell(d,w.s)}</td><td class="num">${wChgCell(d,w.s)}</td>${isKR(w.s)?holdCandleCell(d):`<td class="l">-</td>`}<td><span class="pill ${d.level}">${LV[d.level]}</span></td>
       <td>${buyCell(w,i)}</td>${lowCell(d,w.s)}
       <td class="num" style="color:var(--teal-2);font-weight:600">${fmtP(d.plan.e1,w.s)}</td><td class="num up" style="font-weight:600">${fmtP(d.plan.t1,w.s)}</td>
       <td><input class="tg" data-tg="sell" data-i="${i}" inputmode="decimal" value="${w.sell??""}" placeholder="-" aria-label="내 목표 매도가"></td>
@@ -3670,6 +3693,7 @@ var NX={},nxAt=0;
 const nxWindow=()=>{const z=zoned("Asia/Seoul");return !["Sat","Sun"].includes(z.wd)&&z.m>=470&&z.m<=1215;};  // 07:50~20:15
 async function loadNx(){const syms=[...new Set([...watch.map(w=>w.s),...hold.map(h=>h.s)])].filter(isKR);if(!syms.length)return;
   try{const j=await api("/api/kr/quote?codes="+syms.map(codeOf).join(","));NX=j.rows||{};nxAt=Date.now();}catch{return;}
+  for(const s of syms){try{nxoNote(s,NX[codeOf(s)]);}catch{}}
   for(const s of syms){const q=NX[codeOf(s)],d=wdata[s];if(!q||!q.price||!d||d.error||!d.bars)continue;
     // NXT 장중이면 NXT 실시간, 저녁장이 끝난 뒤~다음 정규장 전(토·일은 금요일)엔 마지막 NXT 저녁장 종가, 그 밖엔 정규장 시세
     const P=q.price,C=q.chgPct;  // 현재가는 항상 정규장(KRX) 가격 — NXT 가격은 NXT 화면에서만
