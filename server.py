@@ -1299,6 +1299,56 @@ except (OSError, ValueError):
 _sor_saved = [0.0]
 
 
+_spark_codes = set()  # 실선 그래프를 요청한 종목 — 아침장 표본에도 넣음
+
+
+def _spark_one(code):
+    """오늘(장 전·주말이면 마지막 거래일) 하루 가격 흐름 [epoch, 가격] — 아침 NXT 표본 + 네이버 1분봉(09:00~20:00)"""
+    now = dt.datetime.now(KST)
+    for back in range(0, 8):
+        d = now - dt.timedelta(days=back)
+        if d.weekday() >= 5:
+            continue
+        day = d.strftime("%Y%m%d")
+        pts = []
+        with _sor_lock:
+            if _sor.get("day") == day:
+                pts = [[t, p] for t, p, _v in (_sor.get("s") or {}).get(code, []) if p]
+        try:
+            rows = get_json(f"https://api.stock.naver.com/chart/domestic/item/{code}/minute"
+                            f"?startDateTime={day}0800&endDateTime={day}2000", "https://m.stock.naver.com/") or []
+        except Exception:  # noqa: BLE001
+            rows = []
+        for x in rows:
+            t = x.get("localDateTime") or ""
+            if len(t) < 12 or not x.get("currentPrice"):
+                continue
+            ts = int(dt.datetime.strptime(t[:12], "%Y%m%d%H%M").replace(tzinfo=KST).timestamp())
+            if not pts and x.get("openPrice"):
+                pts.append([ts - 1, x["openPrice"]])
+            pts.append([ts, x["currentPrice"]])
+        if pts:
+            pts.sort()
+            if len(pts) > 240:  # 그림용으로 줄임 (처음·끝은 그대로)
+                step = len(pts) / 240
+                pts = [pts[int(i * step)] for i in range(240)] + [pts[-1]]
+            return {"day": day, "open": pts[0][1], "pts": pts}
+        if back == 0 and now.hour * 60 + now.minute >= 480:
+            continue
+    return None
+
+
+def kr_spark(codes):
+    _spark_codes.update(codes[:60])
+    out = {}
+    live = _nxt_session_now() or _krx_open_now()
+    for c in codes:
+        r = cached(("spark", c), 60 if live else 600, lambda c=c: _spark_one(c))
+        if r:
+            out[c] = r
+    return {"rows": out}
+
+
 def _sor_universe():
     """거래대금 상위 600종목(장 시작 전엔 시가총액 상위) 중 NXT 거래 종목"""
     def build():
@@ -1320,7 +1370,7 @@ def _sor_tick():
     uni = _sor_universe()
     if not uni:
         return
-    res = kr_nxt([r["code"] for r in uni])
+    res = kr_nxt(list(dict.fromkeys([r["code"] for r in uni] + list(_spark_codes))))
     today, now = n.strftime("%Y%m%d"), int(time.time())
     with _sor_lock:
         if _sor.get("day") != today:
@@ -2972,6 +3022,9 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/api/kr/venue":  # 거래 시장 구분: KRX 만 / KRX+NXT(넥스트레이드)
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:200]
                 return self._json({"rows": kr_venue(codes)})
+            if u.path == "/api/kr/spark":  # 종목명 옆 실선 그래프 (시작가 기준선)
+                codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:40]
+                return self._json(kr_spark(codes))
             if u.path == "/api/kr/tick":  # 30초봉용 실시간 현재가 (3초 캐시)
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:50]
                 return self._json(cached(("kr_tick", ",".join(codes)), 3, lambda: _kr_quote(codes)))
