@@ -2928,10 +2928,12 @@ def _hx_section(paras):
     return f'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hs:sec {_HX}>' + "".join(out) + "</hs:sec>"
 
 
-def _write_hwpx(path, title, paras):
+def _hwpx_bytes(title, paras):
+    """한글 문서(HWPX) 내용을 바이트로 만든다 (파일 저장·내려받기 공용)"""
+    import io
     import zipfile
-    tmp = path + ".tmp"
-    with zipfile.ZipFile(tmp, "w") as z:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
         z.writestr(zipfile.ZipInfo("mimetype"), "application/hwp+zip", compress_type=zipfile.ZIP_STORED)
         d = zipfile.ZIP_DEFLATED
         z.writestr("version.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" '
@@ -2951,11 +2953,18 @@ def _write_hwpx(path, title, paras):
         z.writestr("settings.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" '
                    'xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"><ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>', d)
         z.writestr("Preview/PrvText.txt", "\r\n".join("".join(t for _, t in runs) for _, runs in paras)[:2000], d)
+    return buf.getvalue()
+
+
+def _write_hwpx(path, title, paras):
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(_hwpx_bytes(title, paras))
     os.replace(tmp, path)
 
 
-def save_tm_report(body):
-    """화면에서 보낸 내일투자종목 순위 → 문서\\0내일의투자종목알림\\내일투자종목알림_YYYY-MM-DD(요일).hwpx"""
+def build_tm_doc(body):
+    """화면에서 보낸 내일투자종목 순위 → (제목, 문단들, 파일 이름)"""
     day = str(body.get("day") or "")
     if not re.fullmatch(r"20\d{6}", day):
         raise ValueError("날짜가 잘못되었습니다")
@@ -2993,10 +3002,34 @@ def save_tm_report(body):
     P.append((0, [(3, "")]))
     P.append((0, [(3, "점수: 캔들(최대 25)·거래량(최대 20)·추세(최대 15)·시장 주도주(최대 20)·해외 선행지표(±15)·외국인·기관 수급(±10). "
                       "정보 제공용이며 다음날 상승을 보장하지 않습니다.")]))
+    return title, P, f"내일투자종목알림_{day[:4]}-{day[4:6]}-{day[6:]}({wd}).hwpx"
+
+
+def save_tm_report(body):
+    """내일투자종목 리포트 → TM_DIR 폴더에 내일투자종목알림_YYYY-MM-DD(요일).hwpx 로 저장"""
+    title, P, name = build_tm_doc(body)
     os.makedirs(TM_DIR, exist_ok=True)
-    path = os.path.join(TM_DIR, f"내일투자종목알림_{day[:4]}-{day[4:6]}-{day[6:]}({wd}).hwpx")
+    path = os.path.join(TM_DIR, name)
     _write_hwpx(path, title, P)
-    return {"ok": True, "path": path, "file": os.path.basename(path)}
+    return {"ok": True, "path": path, "file": name}
+
+
+def build_free_doc(body):
+    """화면이 직접 짠 보고서(상승 후보 보고서 등) → (제목, 문단들, 파일 이름)
+    paras: [[문단모양 0~3, [[글자모양 0~6, 글], ...]], ...]"""
+    title = str(body.get("title") or "주가 레이더 보고서")[:120]
+    P = []
+    for item in (body.get("paras") or [])[:3000]:
+        try:
+            pp, runs = item
+            pp = int(pp) if int(pp) in (0, 1, 2, 3) else 0
+            P.append((pp, [(int(c) if int(c) in range(len(_CHARS)) else 0, str(t)[:2000]) for c, t in runs][:40]))
+        except (TypeError, ValueError):
+            continue
+    if not P:
+        raise ValueError("보고서 내용이 비어 있습니다")
+    name = re.sub(r'[\\/:*?"<>|]+', "_", str(body.get("file") or title))[:120]
+    return title, P, name if name.endswith(".hwpx") else name + ".hwpx"
 
 
 def get_pin():
@@ -3300,7 +3333,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._login()
         if not self._authed():
             return self._json({"error": "PIN 로그인이 필요합니다"}, 401)
-        if u.path not in ("/api/chat", "/api/tm-report"):
+        if u.path not in ("/api/chat", "/api/tm-report", "/api/hwpx"):
             return self._json({"error": "없는 주소입니다"}, 404)
         n = int(self.headers.get("Content-Length") or 0)
         if n > 2_000_000:
@@ -3309,6 +3342,21 @@ class Handler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}")
         except ValueError:
             return self._json({"error": "잘못된 요청"}, 400)
+        if u.path == "/api/hwpx":  # 보고서 → 한글 문서(HWPX) 내용을 돌려줌: 화면에서 저장 위치를 골라 저장
+            try:
+                title, P, name = build_tm_doc(body) if body.get("kind") == "tm" else build_free_doc(body)
+                data = _hwpx_bytes(title, P)
+            except (ValueError, TypeError) as e:
+                return self._json({"error": f"한글 문서를 만들지 못했습니다 ({e})"}, 400)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/hwp+zip")
+            self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(name))
+            self.send_header("X-File-Name", urllib.parse.quote(name))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return None
         if u.path == "/api/tm-report":  # 내일투자종목 리포트 → 한글 문서 저장
             try:
                 return self._json(save_tm_report(body))

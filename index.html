@@ -775,10 +775,12 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
 .toast div.sticky span{flex:1}
 .toast .tx{background:none;border:0;color:inherit;opacity:.7;font-size:18px;line-height:1;cursor:pointer;padding:0 4px;min-width:28px;min-height:28px}
 .toast .tx:hover{opacity:1}
-/* 알림창(아침 8시 시작 급등·급락, 장 시작 급등, 긴급 급등, 추천·보유 알림, 보고서)과 작은 알림은 화면 왼쪽 위 구석에 */
-#nxoModal,#jopModal,#urgModal,#recModal,#holdModal,#sgModal,#rptModal{place-items:start start;padding:12px}
+.dacts{display:inline-flex;gap:6px;margin-left:auto;flex:none}.modal h3 .dacts{margin-right:8px}.modal h3 .dacts .btn{font-size:13px}
+.modal h3 .dacts+.x{margin-left:0}
+#rptModal .box{width:min(980px,100%)}
+/* 알림창(아침 8시 시작 급등·급락, 장 시작 급등, 긴급 급등, 추천·보유 알림, 보고서)과 작은 알림은 화면 오른쪽 아래 구석에 */
+#nxoModal,#jopModal,#urgModal,#recModal,#holdModal,#sgModal,#rptModal{place-items:end end;padding:12px}
 #nxoModal .box,#jopModal .box,#urgModal .box,#recModal .box,#holdModal .box,#sgModal .box,#rptModal .box{max-height:calc(100vh - 24px)}
-.toast{left:12px;top:12px;right:auto;bottom:auto;max-height:calc(100vh - 24px)}
 .modal h3 .xbig{flex:none;border:1px solid var(--line-2);background:var(--card);color:var(--ink-2);border-radius:999px;font-size:13px;font-weight:700;padding:5px 12px;min-height:32px;cursor:pointer;white-space:nowrap}
 .modal h3 .xbig:hover{border-color:#dc2626;color:#dc2626}
 .modal h3{gap:8px}
@@ -941,10 +943,10 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
 </section>
 <!-- ═════ 내일투자종목알림 ═════ -->
 <section data-view="tmr" class="content" style="padding:0" hidden>
-  <div class="card"><div class="ch"><h2>내일투자종목알림</h2><span class="sub">관심종목(국내) 중 캔들·거래량·해외 선행지표·시장 주도주·추세·수급을 따져 내일 오를 가능성이 높은 순서로 매일 순위를 매깁니다</span><button class="btn sm" id="tmGo" type="button">지금 순위 매기기</button></div><div class="cb">
+  <div class="card"><div class="ch"><h2>내일투자종목알림</h2><span class="sub">관심종목(국내) 중 캔들·거래량·해외 선행지표·시장 주도주·추세·수급을 따져 내일 오를 가능성이 높은 순서로 매일 순위를 매깁니다</span><button class="btn sm" id="tmGo" type="button">지금 순위 매기기</button><span class="dacts"><button class="btn ghost sm" id="tmSaveAs" type="button" title="내 컴퓨터에서 저장할 곳을 골라 한글 문서(.hwpx)로 저장">💾 저장</button><button class="btn ghost sm" id="tmPrint" type="button" title="이 리포트를 인쇄">🖨 인쇄</button></span></div><div class="cb">
     <div class="tabar" style="margin-top:0">
       <label class="taon"><input type="checkbox" id="tmOn"> 매일 15:20 자동 순위·알림</label>
-      <label class="taon"><input type="checkbox" id="tmVoice"> 음성</label><label class="taon" title="문서 내일투자종목알림 폴더에 날짜가 들어간 한글 문서(.hwpx)로 저장"><input type="checkbox" id="tmFile"> 매일 20:30 한글 리포트 저장</label><button class="btn ghost sm" id="tmFileGo" type="button">📄 지금 한글 리포트 저장</button>
+      <label class="taon"><input type="checkbox" id="tmVoice"> 음성</label><label class="taon" title="C:\Users\user\Documents\0내일의투자종목알림 폴더에 날짜가 들어간 한글 문서(.hwpx)로 저장"><input type="checkbox" id="tmFile"> 매일 20:30 한글 리포트 저장</label><button class="btn ghost sm" id="tmFileGo" type="button">📄 지금 한글 리포트 저장</button>
       <select id="tmDay" aria-label="날짜별 순위 보기"></select>
       <span class="sub" id="tmStat"></span>
     </div>
@@ -1291,7 +1293,7 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
 <div class="modal" id="fdwModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="fdwTitle"><h3 id="fdwTitle"><span id="fdwName">관심 이유</span><button class="x xbig" id="fdwClose" aria-label="관심 이유 창 닫기">✕ 닫기</button></h3><div id="fdwFeat" class="wfeat"></div><div id="fdwBody"></div></div></div>
 <div class="modal" id="whyModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="whyTitle"><h3 id="whyTitle"><span id="whyName">상승 이유</span><button class="x xbig" id="whyClose" aria-label="상승 이유 창 닫기">✕ 닫기</button></h3><div id="whyFeat" class="wfeat"></div><div id="whyBody"></div></div></div>
 <div class="modal" id="nxoModal" hidden><div class="box" role="alertdialog" aria-modal="true" aria-labelledby="nxoTitle"><h3 id="nxoTitle">🌅 아침 08:00 NXT 시작 급등·급락<button class="x xbig" id="nxoClose" aria-label="시작 급등·급락 팝업 닫기">✕ 닫기</button></h3><div id="nxoBody"></div></div></div>
-<div class="modal" id="rptModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="rptTitle" style="max-width:980px"><h3 id="rptTitle">⭐ 내일 아침 상승 후보 20<button class="x xbig" id="rptClose" aria-label="보고서 닫기">✕ 닫기</button></h3><div id="rptBody"></div></div></div>
+<div class="modal" id="rptModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="rptTitle" style="max-width:980px"><h3 id="rptTitle">⭐ 내일 아침 상승 후보 20<span class="dacts"><button class="btn ghost sm" id="rptSaveAs" type="button" title="내 컴퓨터에서 저장할 곳을 골라 한글 문서(.hwpx)로 저장">💾 저장</button><button class="btn ghost sm" id="rptPrint" type="button" title="이 보고서를 인쇄">🖨 인쇄</button></span><button class="x xbig" id="rptClose" aria-label="보고서 닫기">✕ 닫기</button></h3><div id="rptBody"></div></div></div>
 <div class="modal" id="jopModal" hidden><div class="box" role="alertdialog" aria-modal="true" aria-labelledby="jopTitle"><h3 id="jopTitle">🚀 장 시작 급등<button class="x xbig" id="jopClose" aria-label="장 시작 급등 팝업 닫기">✕ 닫기</button></h3><div id="jopBody"></div></div></div>
 <div class="modal" id="urgModal" hidden><div class="box" role="alertdialog" aria-modal="true" aria-labelledby="urgTitle"><h3 id="urgTitle">🚨 긴급 알림<button class="x xbig" id="urgClose" aria-label="긴급 알림 닫기">✕ 닫기</button></h3><div id="urgBody"></div></div></div>
 <div class="modal" id="stModal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="smTitle"><h3 id="smTitle">매도 정산<button class="x xbig" id="smClose" aria-label="닫기">✕ 닫기</button></h3><div id="smBody"></div></div></div>
@@ -3108,15 +3110,17 @@ for(const [id,k] of [["optStrong","strong"],["optMild","mild"],["optAuto","auto"
 function toast(msg,sticky){const t=document.getElementById("toast"),d=document.createElement("div");
   // 모든 알림에 ✕ 버튼. 매수·매도 알림(sticky)은 ✕를 누를 때까지, 일반 안내는 30초 뒤 사라짐
   // 알림은 '알림확인'에 기록되므로 화면 알림은 몇 초 뒤 자동으로 사라짐 (마우스를 올려 두면 멈춤)
-  d.className="sticky";const life=sticky?AUTO_SEC*1000:Math.max(AUTO_SEC*1000,8000);let tm=null;const go=ms=>{clearTimeout(tm);tm=setTimeout(()=>{d.remove();syncClearAll();},ms);};
-  go(life);d.addEventListener("mouseenter",()=>clearTimeout(tm));d.addEventListener("mouseleave",()=>go(3000));d.setAttribute("role","alert");d.innerHTML=`<span></span><button class="tx" aria-label="알림 닫기" title="닫기">×</button>`;d.firstChild.textContent=msg;
+  // 알림은 저절로 사라지지 않고 ✕(또는 '모두 닫기')를 누를 때만 닫힘
+  d.className="sticky";d.setAttribute("role","alert");d.innerHTML=`<span></span><button class="tx" aria-label="알림 닫기" title="닫기">×</button>`;d.firstChild.textContent=msg;
   d.querySelector(".tx").onclick=()=>{d.remove();syncClearAll();};t.prepend(d);syncClearAll();}
-var AUTO_SEC=8;  // 알림 팝업·화면 알림이 자동으로 닫히기까지 초
+var AUTO_SEC=8;const POP_AUTO_CLOSE=false;  // 알림창 자동 닫기 끔 (✕로만 닫음)
+//  // 알림 팝업·화면 알림이 자동으로 닫히기까지 초
 let HM_ALERT=false;  // 보유종목 팝업이 알림으로 열렸는지 (직접 '자세히'로 연 건 자동으로 닫지 않음)
 (()=>{const CL={urgModal:()=>closeUrgent(),sgModal:()=>{document.getElementById("sgModal").hidden=true;},recModal:()=>closeRec(),holdModal:()=>{if(HM_ALERT)closeHoldPop();}};
   const T={};
   const arm=id=>{const M=document.getElementById(id);if(!M)return;const box=M.querySelector(".box");clearInterval(T[id]);M.dataset.acPause="";
     if(id==="holdModal"&&!HM_ALERT)return;
+    if(!POP_AUTO_CLOSE){const b=box.querySelector(".autocl");if(b)b.remove();return;}  // 알림창은 ✕ 닫기를 누를 때까지 그대로
     let left=AUTO_SEC,bar=box.querySelector(".autocl");if(!bar){bar=document.createElement("div");bar.className="autocl";box.appendChild(bar);}
     const show=()=>{bar.textContent=M.dataset.acPause?"자동 닫기 멈춤 — ✕ 닫기로 닫으세요":`${left}초 뒤 자동으로 닫힘 · 내용은 '알림확인'에서 다시 볼 수 있어요`;};show();
     T[id]=setInterval(()=>{if(M.hidden){clearInterval(T[id]);return;}if(M.dataset.acPause||box.matches(":hover")){show();return;}left--;show();if(left<=0){clearInterval(T[id]);CL[id]();}},1000);
@@ -5912,11 +5916,59 @@ async function tmFileSave(manual){
   try{const r=await fetch("/api/tm-report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({day,made,ctx:TMX.ctx,
       rows:rows.map(r=>({name:r.name,code:r.code,sec:r.sec,memo:r.memo,total:r.total,grade:r.grade,price:r.price,chgPct:r.chgPct,vx:r.vx,P:r.P,why:r.why,minus:r.minus}))})});
     const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||r.status);
-    store.set("tmFileDay",day);toast(`📄 한글 리포트를 저장했습니다: 문서\0내일의투자종목알림\${j.file}`);return true;
+    store.set("tmFileDay",day);toast(`📄 한글 리포트를 저장했습니다: ${j.path}`);return true;
   }catch(e){toast("한글 리포트를 저장하지 못했습니다: "+e.message+(String(e.message).includes("없는 주소")?" (서버를 다시 시작해 주세요)":""));return false;}}
 document.getElementById("tmFile").checked=TM.file;
 document.getElementById("tmFile").addEventListener("change",e=>{TM.file=e.target.checked;tmSave();toast(TM.file?"평일 20:30에 내일투자종목 리포트를 한글 문서로 저장합니다.":"한글 리포트 자동 저장을 껐습니다.");});
 document.getElementById("tmFileGo").addEventListener("click",async e=>{const b=e.currentTarget;b.disabled=true;try{await tmFileSave(true);}finally{b.disabled=false;}});
+/* 💾 저장: 서버가 만든 한글 문서(.hwpx)를 내 컴퓨터에서 고른 위치에 저장 · 🖨 인쇄: 화면의 보고서를 그대로 인쇄 */
+async function docSaveAs(payload,name,btn){
+  let fh=null;
+  if(window.showSaveFilePicker){   // 크롬·엣지: 저장 위치와 파일 이름을 직접 고르는 창
+    try{fh=await showSaveFilePicker({suggestedName:name,startIn:"documents",types:[{description:"한글 문서",accept:{"application/hwp+zip":[".hwpx"]}}]});}
+    catch(e){if(e.name==="AbortError")return false;fh=null;}}
+  if(btn)btn.disabled=true;
+  try{const r=await fetch("/api/hwpx",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    if(!r.ok){let m=r.status;try{m=(await r.json()).error||m;}catch(_){}throw new Error(m);}
+    const blob=await r.blob();
+    if(fh){const w=await fh.createWritable();await w.write(blob);await w.close();toast(`💾 저장했습니다: ${fh.name}`);}
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+      toast(`💾 '${name}' 파일을 내려받았습니다. 저장 위치를 매번 고르려면 브라우저 설정의 '다운로드 전에 각 파일의 저장 위치 확인'을 켜 주세요.`);}
+    return true;
+  }catch(e){toast("저장하지 못했습니다: "+e.message+(String(e.message).includes("없는 주소")?" (서버를 다시 시작해 주세요)":""));return false;}
+  finally{if(btn)btn.disabled=false;}}
+function docPrint(title,el){
+  if(!el)return;const f=document.createElement("iframe");f.setAttribute("aria-hidden","true");f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(f);
+  const css=[...document.querySelectorAll("style")].map(x=>x.outerHTML).join("");
+  const d=f.contentDocument;d.open();d.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)}</title>${css}<style>
+    @page{size:A4;margin:12mm}html,body{background:#fff!important;color:#000}body{padding:0;margin:0;font-size:12px}
+    h1{font-size:18px;margin:0 0 4px}.pmeta{color:#555;font-size:11px;margin:0 0 10px}
+    button,select,input,.dacts,[data-rkadd],[data-rptw],.tabtn{display:none!important}
+    .tw{overflow:visible!important;max-height:none!important}table{width:100%;border-collapse:collapse}tr{break-inside:avoid}
+    th,td{position:static!important}thead{display:table-header-group}</style></head><body><h1>${esc(title)}</h1>
+    <p class="pmeta">${new Date().toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})} 인쇄 · 주가 레이더</p>${el.innerHTML}</body></html>`);d.close();
+  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print();}finally{setTimeout(()=>f.remove(),60000);}},400);}
+function tmCurDoc(){const day=TMX.day&&TMH[TMX.day]?TMX.day:"",snap=day&&TMH[day],rows=snap?snap.rows:(TMX.rows||[]),ctx=snap?snap.ctx:TMX.ctx;
+  const d=day||todayKST().replace(/-/g,""),made=new Date(snap?snap.t:(TMX.at||Date.now())).toLocaleString("sv-SE",{timeZone:"Asia/Seoul"}).slice(0,16);
+  return {d,rows,payload:{kind:"tm",day:d,made,ctx,rows:rows.map(r=>({name:r.name,code:r.code,sec:r.sec,memo:r.memo,total:r.total,grade:r.grade,price:r.price,chgPct:r.chgPct,vx:r.vx,P:r.P,why:r.why,minus:r.minus}))}};}
+document.getElementById("tmSaveAs").addEventListener("click",e=>{const c=tmCurDoc();if(!c.rows.length){toast("저장할 순위가 아직 없습니다. '지금 순위 매기기'를 먼저 눌러 주세요.");return;}
+  const wd="일월화수목금토"[new Date(`${c.d.slice(0,4)}-${c.d.slice(4,6)}-${c.d.slice(6)}T12:00:00+09:00`).getDay()];
+  docSaveAs(c.payload,`내일투자종목알림_${c.d.slice(0,4)}-${c.d.slice(4,6)}-${c.d.slice(6)}(${wd}).hwpx`,e.currentTarget);});
+document.getElementById("tmPrint").addEventListener("click",()=>{const c=tmCurDoc();docPrint(`내일투자종목알림 리포트 ${jopDayLab(c.d)}`,document.getElementById("tmBody"));});
+function rptCurKey(){const sel=document.getElementById("rptDay");const k=sel&&sel.value||rptKeys()[0];return k&&RPTH[k]?k:null;}
+document.getElementById("rptSaveAs").addEventListener("click",e=>{e.stopPropagation();const k=rptCurKey();if(!k){toast("저장할 보고서가 없습니다.");return;}
+  const R=RPTH[k],day=`${k.slice(0,4)}-${k.slice(4,6)}-${k.slice(6)}`,title=`내일 아침 상승 후보 ${R.rows.length} 보고서 ${jopDayLab(k)}`;
+  const pc=v=>typeof v==="number"?(v>0?"+":"")+v.toFixed(2)+"%":"-",won=v=>typeof v==="number"?Math.round(v).toLocaleString("ko-KR")+"원":"-";
+  const P=[[1,[[1,title]]],[1,[[3,`${new Date(R.t).toLocaleString("sv-SE",{timeZone:"Asia/Seoul"}).slice(0,16)} 작성 · 정규장 종가순위50(${R.mkt==="all"?"전체":R.mkt==="KOSPI"?"코스피":"코스닥"}) 중 캔들 좋은 현시장 주도주 순 · 주가 레이더`]]]];
+  R.rows.forEach((r,i)=>{P.push([2,[[4,`${i+1}위  `],[6,`${nameOf(r.symbol,r.name)} (${r.code})`],[3,`   ${r.market==="KOSDAQ"?"코스닥":"코스피"}${r.ind?" · "+r.ind:""}${r.fill?" · 캔들 보충":""}`]]]);
+    P.push([3,[[0,`15:10 ${won(r.p1510)} → ${won(r.price)}  ${pc(r.chgPct)}  ·  거래량 ${(+r.vx||0).toFixed(1)}배  ·  캔들 ${r.ck}점  ·  종가 점수 ${r.score}점`]]]);
+    if(r.rwhy&&r.rwhy.length)P.push([3,[[0,"주도주 근거: "+r.rwhy.join(" · ")]]]);
+    if(r.why&&r.why.length)P.push([3,[[3,"종가 근거: "+r.why.join(", ")]]]);
+    if(r.minus&&r.minus.length)P.push([3,[[5,"주의: "+r.minus.join(", ")]]]);});
+  if(!R.rows.length)P.push([0,[[0,"이날은 조건에 맞는 종목이 없었습니다."]]]);
+  P.push([0,[[3,""]]],[0,[[3,"정보 제공용이며 다음날 상승을 보장하지 않습니다."]]]);
+  docSaveAs({title,file:`내일아침상승후보_${day}`,paras:P},`내일아침상승후보_${day}.hwpx`,e.currentTarget);});
+document.getElementById("rptPrint").addEventListener("click",e=>{e.stopPropagation();const k=rptCurKey();docPrint(document.getElementById("rptTitle").firstChild.textContent.trim(),document.getElementById("rptBody"));});
 // 평일 20:30 이후(그 뒤에 화면을 열어도 그날 밤 안에) 하루 한 번 저장
 setInterval(()=>{if(!TM.file)return;const k=zoned("Asia/Seoul");if(["Sat","Sun"].includes(k.wd)||k.m<1230)return;
   const day=todayKST().replace(/-/g,"");if(store.get("tmFileDay","")===day||TMX.fileBusy)return;TMX.fileBusy=true;tmFileSave(false).finally(()=>{TMX.fileBusy=false;});},60000);
