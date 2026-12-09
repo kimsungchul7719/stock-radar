@@ -771,7 +771,53 @@ def kr_candle50(market="all", n=50):
 
 # ───────── 상승률 변동폭순위50: 10초 새 등락률이 갑자기 크게 바뀐 종목 (아침 8시 ~ 저녁 8시, 5초마다 전 종목 표본) ─────────
 JUMP_ALERT = 2.0     # 10초 새 등락률이 ±2%p 넘게 바뀌면 긴급 경보 후보
-_jump = {"hist": {}, "rows": [], "events": [], "at": 0, "ses": None}
+_jump = {"hist": {}, "rows": [], "events": [], "at": 0, "ses": None, "open": {"day": None, "pre": {}, "krx": {}}}
+JUMP_OPEN = 3.0      # 장 시작(08:00 NXT·09:00 정규장) 5분 안에 전날 종가보다 +3% 이상이면 '시작 급등'
+JUMP_OPEN_MIN = 5    # 시작 뒤 몇 분까지를 '시작'으로 볼지
+
+
+def kr_leaders():
+    """최근 시장 주도주: 거래일마다 거래대금 상위 30 중 +2% 이상 오른 종목을 기록해 최근 5거래일 동안 나온 횟수"""
+    def load():
+        d = cached(("kr_market_rows",), 60, _kr_market_rows)
+        hist = dict(_keep.get("leaders") or {})
+        day = _latest_day()
+        if d and d.get("rows") and day:
+            top = sorted(d["rows"], key=lambda r: r["tradeValue"], reverse=True)[:30]
+            cur = [r["code"] for r in top if r["chgPct"] >= 2]
+            if cur and hist.get(day) != cur:
+                hist[day] = cur
+                hist = dict(sorted(hist.items())[-5:])
+                keep("leaders", hist)
+        cnt = {}
+        for codes in hist.values():
+            for c in codes:
+                cnt[c] = cnt.get(c, 0) + 1
+        return {"codes": cnt, "days": sorted(hist)}
+    return cached(("kr_leaders",), 120, load) or {"codes": {}, "days": []}
+
+
+def _jump_open_list(ses, today, down=False):
+    """장 시작 급등 목록: 시작 5분 안 최고 등락률(전날 정규장 종가 대비) 순, 최대 30종목.
+    down=True 면 급락 목록: 시작 5분 안 최저 등락률이 -3% 이하, 많이 빠진 순 최대 20종목"""
+    O = _jump.get("open") or {}
+    if O.get("day") != today:
+        return []
+    uni, H, lead = _jump_universe(), _jump["hist"], kr_leaders()["codes"]
+    out = []
+    for code, r in (O.get(ses) or {}).items():
+        lo = r.get("low", r["first"])
+        if (lo > -JUMP_OPEN) if down else (r["peak"] < JUMP_OPEN):
+            continue
+        h = H.get(code)
+        out.append({**(uni.get(code) or {}), "code": code, "first": round(r["first"], 2), "peak": round(r["peak"], 2), "low": round(lo, 2),
+                    "now": round(h[-1][2], 2) if h else round(r["last"], 2), "price": h[-1][1] if h else r["p"],
+                    "open": r["p0"], "lead": lead.get(code, 0)})
+    if down:
+        out.sort(key=lambda x: x["low"])
+        return out[:20]
+    out.sort(key=lambda x: x["peak"], reverse=True)
+    return out[:30]
 _jump_lock = threading.Lock()
 
 
@@ -782,10 +828,21 @@ def _jump_universe():
         if not d:
             return None
         pool = [r for r in d["rows"] if r["volume"] > 0 and r["price"] > KR_MIN_PRICE and abs(r["chgPct"]) <= KR_LIMIT]
-        pool = _drop_low_volume(_drop_thin_laggards(pool))
         ind = kr_ind_map()
-        return {r["code"]: {"code": r["code"], "name": r["name"], "market": r["market"], "symbol": r["symbol"],
-                            "ind": ind.get(r["code"]), "tradeValue": r["tradeValue"], "volume": r["volume"]} for r in pool}
+        if len(pool) < 100:
+            # 9시 전(NXT 아침장)엔 정규장 거래량이 아직 0 → 마지막으로 만든 감시 목록을 그대로 씀
+            last = _keep.get("jump_uni")
+            if last:
+                return {c: {**r, "ind": ind.get(c) or r.get("ind")} for c, r in last.items()}
+            pool = sorted([r for r in d["rows"] if r["price"] > KR_MIN_PRICE], key=lambda r: r.get("mcap") or 0, reverse=True)[:800]
+            return {r["code"]: {"code": r["code"], "name": r["name"], "market": r["market"], "symbol": r["symbol"],
+                                "ind": ind.get(r["code"]), "tradeValue": r["tradeValue"], "volume": r["volume"]} for r in pool}
+        pool = _drop_low_volume(_drop_thin_laggards(pool))
+        out = {r["code"]: {"code": r["code"], "name": r["name"], "market": r["market"], "symbol": r["symbol"],
+                           "ind": ind.get(r["code"]), "tradeValue": r["tradeValue"], "volume": r["volume"]} for r in pool}
+        if len(out) >= 100 and dt.datetime.now(KST).hour >= 10:   # 정규장 거래가 충분히 쌓인 목록을 다음 날 아침용으로 저장
+            keep("jump_uni", out)
+        return out
     return cached(("jump_uni",), 300, load) or {}
 
 
@@ -825,8 +882,12 @@ def _jump_tick():
     datas = [x for part in _pool.map(get, [codes[i:i + 200] for i in range(0, len(codes), 200)]) for x in part]
     now = time.time()
     rows, events, ses_seen = [], [], set()
+    today = n.strftime("%Y%m%d")
     with _jump_lock:
         H = _jump["hist"]
+        O = _jump["open"]
+        if O.get("day") != today:
+            O.update(day=today, pre={}, krx={})
         for x in datas:
             code = x.get("itemCode")
             px = _jump_px(x, m)
@@ -834,6 +895,13 @@ def _jump_tick():
                 continue
             p, chg, ses = px
             ses_seen.add(ses)
+            st = 480 if ses == "pre" else 540 if ses == "krx" else None
+            if st is not None and st <= m < st + JUMP_OPEN_MIN:   # 장 시작 5분: 첫 가격·최고 등락률 기록
+                rec = O[ses].get(code)
+                if rec is None:
+                    O[ses][code] = {"first": chg, "peak": chg, "low": chg, "last": chg, "p0": p, "p": p}
+                else:
+                    rec.update(peak=max(rec["peak"], chg), low=min(rec.get("low", chg), chg), last=chg, p=p)
             h = H.setdefault(code, [])
             h.append((now, p, chg))
             while h and now - h[0][0] > 75:
@@ -858,9 +926,14 @@ def _jump_tick():
 
 
 def kr_jump():
+    kr_leaders()
+    _jump_universe()   # 캐시를 먼저 채워 둬서 잠금 안에서 오래 기다리지 않게
     with _jump_lock:
+        today = dt.datetime.now(KST).strftime("%Y%m%d")
+        op = {s: _jump_open_list(s, today) for s in ("pre", "krx")}
+        opd = {s: _jump_open_list(s, today, True) for s in ("pre", "krx")}
         return {"rows": list(_jump["rows"]), "events": list(_jump["events"]), "at": _jump["at"], "fetchedAt": _jump["at"],
-                "ses": _jump["ses"], "alert": JUMP_ALERT, "day": dt.datetime.now(KST).strftime("%Y%m%d")}
+                "ses": _jump["ses"], "alert": JUMP_ALERT, "day": today, "open": op, "openDn": opd, "openPct": JUMP_OPEN, "openMin": JUMP_OPEN_MIN}
 
 
 CANDLE_SRC = {"tv": ("tradeValue", "거래대금"), "vr": ("volume", "거래량"), "cr": ("chgPct", "등락률")}
@@ -2999,6 +3072,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"rows": m, "fetchedAt": int(time.time()), "open": _krx_open_now()})
             if u.path == "/api/kr/jump":  # 상승률 변동폭순위50
                 return self._json(kr_jump())
+            if u.path == "/api/kr/leaders":  # 최근 5거래일 시장 주도주 (거래대금 상위30 중 +2% 출현 횟수)
+                return self._json(kr_leaders())
             if u.path == "/api/kr/candle50":  # 정규장 캔들순위50
                 return self._json(kr_candle50(qs.get("market", ["all"])[0]))
             if u.path == "/api/kr/candle-pool":  # 정규장 캔들챠트순위100
