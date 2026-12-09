@@ -775,6 +775,10 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
 .toast div.sticky span{flex:1}
 .toast .tx{background:none;border:0;color:inherit;opacity:.7;font-size:18px;line-height:1;cursor:pointer;padding:0 4px;min-width:28px;min-height:28px}
 .toast .tx:hover{opacity:1}
+/* 알림창(아침 8시 시작 급등·급락, 장 시작 급등, 긴급 급등, 추천·보유 알림, 보고서)과 작은 알림은 화면 왼쪽 위 구석에 */
+#nxoModal,#jopModal,#urgModal,#recModal,#holdModal,#sgModal,#rptModal{place-items:start start;padding:12px}
+#nxoModal .box,#jopModal .box,#urgModal .box,#recModal .box,#holdModal .box,#sgModal .box,#rptModal .box{max-height:calc(100vh - 24px)}
+.toast{left:12px;top:12px;right:auto;bottom:auto;max-height:calc(100vh - 24px)}
 .modal h3 .xbig{flex:none;border:1px solid var(--line-2);background:var(--card);color:var(--ink-2);border-radius:999px;font-size:13px;font-weight:700;padding:5px 12px;min-height:32px;cursor:pointer;white-space:nowrap}
 .modal h3 .xbig:hover{border-color:#dc2626;color:#dc2626}
 .modal h3{gap:8px}
@@ -940,7 +944,7 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
   <div class="card"><div class="ch"><h2>내일투자종목알림</h2><span class="sub">관심종목(국내) 중 캔들·거래량·해외 선행지표·시장 주도주·추세·수급을 따져 내일 오를 가능성이 높은 순서로 매일 순위를 매깁니다</span><button class="btn sm" id="tmGo" type="button">지금 순위 매기기</button></div><div class="cb">
     <div class="tabar" style="margin-top:0">
       <label class="taon"><input type="checkbox" id="tmOn"> 매일 15:20 자동 순위·알림</label>
-      <label class="taon"><input type="checkbox" id="tmVoice"> 음성</label>
+      <label class="taon"><input type="checkbox" id="tmVoice"> 음성</label><label class="taon" title="문서 내일투자종목알림 폴더에 날짜가 들어간 한글 문서(.hwpx)로 저장"><input type="checkbox" id="tmFile"> 매일 20:30 한글 리포트 저장</label><button class="btn ghost sm" id="tmFileGo" type="button">📄 지금 한글 리포트 저장</button>
       <select id="tmDay" aria-label="날짜별 순위 보기"></select>
       <span class="sub" id="tmStat"></span>
     </div>
@@ -5797,10 +5801,10 @@ document.getElementById("haBody").addEventListener("click",e=>{const r=e.target.
 
 /* ═════════ 라우팅 / 시장 전환 ═════════ */
 /* ═════════ 내일투자종목알림: 관심종목(국내) 중 내일 오를 가능성 순위 (캔들·거래량·선행지표·주도주·추세·수급), 매일 15:20 확정·알림 ═════════ */
-const TM=Object.assign({on:true,voice:true},store.get("tm",{}));
+const TM=Object.assign({on:true,voice:true,file:true},store.get("tm",{}));
 var TMH=store.get("tmHist",{});   // "YYYYMMDD" → {t,ctx,rows}
 const TMX={rows:null,at:0,busy:false,ext:null,extAt:0,day:null,brief:store.get("tmBrief",{})};
-const tmSave=()=>store.set("tm",{on:TM.on,voice:TM.voice});
+const tmSave=()=>store.set("tm",{on:TM.on,voice:TM.voice,file:TM.file});
 const tmKeys=()=>Object.keys(TMH).sort().reverse();
 const tmSyms=()=>watch.map(w=>w.s).filter(s=>isKR(s));
 async function tmExt(){  // 주도주 기록·업종 순위·관심종목 오늘 시세(거래대금·정규장 시고저)
@@ -5899,6 +5903,23 @@ async function tmSpk(codes){for(let i=0;i<codes.length;i+=40){for(let w=0;w<20&&
 document.getElementById("tmGo").addEventListener("click",()=>{TMX.day=null;TMX.extAt=0;tmRun(false);});
 document.getElementById("tmOn").addEventListener("change",e=>{TM.on=e.target.checked;tmSave();toast(TM.on?"평일 15:20에 내일투자종목 순위를 확정해 알림으로 보내 드립니다.":"내일투자종목 자동 알림을 껐습니다.");});
 document.getElementById("tmVoice").addEventListener("change",e=>{TM.voice=e.target.checked;tmSave();});
+/* 매일 20:30 리포트 → 서버가 한글 문서(.hwpx)로 '문서\0내일투자종목알림'에 저장 (날짜가 들어간 제목) */
+async function tmFileSave(manual){
+  if(TMX.busy){if(manual)toast("순위를 계산하는 중입니다. 잠시 뒤 다시 눌러 주세요.");return false;}
+  const syms=tmSyms();if(!syms.length||syms.filter(s=>wdata[s]&&!wdata[s].error).length<syms.length*0.8){if(manual)toast("관심종목 시세를 아직 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.");return false;}
+  TMX.extAt=0;await tmRun(false);const rows=TMX.rows||[];if(!rows.length)return false;
+  const day=todayKST().replace(/-/g,""),made=new Date().toLocaleString("sv-SE",{timeZone:"Asia/Seoul"}).slice(0,16);
+  try{const r=await fetch("/api/tm-report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({day,made,ctx:TMX.ctx,
+      rows:rows.map(r=>({name:r.name,code:r.code,sec:r.sec,memo:r.memo,total:r.total,grade:r.grade,price:r.price,chgPct:r.chgPct,vx:r.vx,P:r.P,why:r.why,minus:r.minus}))})});
+    const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||r.status);
+    store.set("tmFileDay",day);toast(`📄 한글 리포트를 저장했습니다: 문서\0내일투자종목알림\${j.file}`);return true;
+  }catch(e){toast("한글 리포트를 저장하지 못했습니다: "+e.message+(String(e.message).includes("없는 주소")?" (서버를 다시 시작해 주세요)":""));return false;}}
+document.getElementById("tmFile").checked=TM.file;
+document.getElementById("tmFile").addEventListener("change",e=>{TM.file=e.target.checked;tmSave();toast(TM.file?"평일 20:30에 내일투자종목 리포트를 한글 문서로 저장합니다.":"한글 리포트 자동 저장을 껐습니다.");});
+document.getElementById("tmFileGo").addEventListener("click",async e=>{const b=e.currentTarget;b.disabled=true;try{await tmFileSave(true);}finally{b.disabled=false;}});
+// 평일 20:30 이후(그 뒤에 화면을 열어도 그날 밤 안에) 하루 한 번 저장
+setInterval(()=>{if(!TM.file)return;const k=zoned("Asia/Seoul");if(["Sat","Sun"].includes(k.wd)||k.m<1230)return;
+  const day=todayKST().replace(/-/g,"");if(store.get("tmFileDay","")===day||TMX.fileBusy)return;TMX.fileBusy=true;tmFileSave(false).finally(()=>{TMX.fileBusy=false;});},60000);
 document.getElementById("tmDay").addEventListener("change",e=>{TMX.day=e.target.value||null;tmRender();if(!TMX.day)tmRun(false);});
 document.getElementById("tmBody").addEventListener("click",e=>{if(e.target.closest("button,a,input"))return;const t=e.target.closest("[data-tmo]");if(t)openBrief(t.dataset.tmo,{full:true});});
 // 평일 15:20~15:40 하루 한 번 확정·알림 / 화면을 열어 두면 장중 1분마다 다시 계산

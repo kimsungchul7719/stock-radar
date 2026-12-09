@@ -2843,6 +2843,162 @@ STATIC = {"/": "index.html", "/index.html": "index.html"}  # 이 파일 외에�
 _fails = {}
 
 
+# ───────── 내일투자종목알림 리포트 → 한글 문서(HWPX)로 '문서\0내일투자종목알림' 폴더에 저장 ─────────
+def _docs_dir():
+    """Windows '문서' 폴더 (OneDrive 등으로 옮겨져 있어도 실제 위치)"""
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(260)
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0 and buf.value:
+            return buf.value
+    except Exception:  # noqa: BLE001
+        pass
+    return os.path.join(os.path.expanduser("~"), "Documents")
+
+
+TM_DIR = os.path.join(_docs_dir(), "0내일투자종목알림")
+_HX = ('xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" '
+       'xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" '
+       'xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf" '
+       'xmlns:opf="http://www.idpf.org/2007/opf/"')
+_LANGS = ("HANGUL", "LATIN", "HANJA", "JAPANESE", "OTHER", "SYMBOL", "USER")
+# 글자 모양: 0 본문 · 1 제목 · 2 소제목 · 3 작은 회색 · 4 빨강 굵게 · 5 파랑 · 6 굵게
+_CHARS = [(1000, "#000000", False), (1800, "#000000", True), (1250, "#1F2937", True), (900, "#64748B", False),
+          (1050, "#DC2626", True), (950, "#2563EB", False), (1050, "#000000", True)]
+
+
+def _hx_header():
+    fonts = "".join(f'<hh:fontface lang="{l}" fontCnt="1"><hh:font id="0" face="맑은 고딕" type="TTF" isEmbedded="0"/></hh:fontface>' for l in _LANGS)
+    per = lambda tag, v: f'<hh:{tag} ' + " ".join(f'{l.lower()}="{v}"' for l in _LANGS) + "/>"  # noqa: E731
+    chars = ""
+    for i, (h, col, b) in enumerate(_CHARS):
+        chars += (f'<hh:charPr id="{i}" height="{h}" textColor="{col}" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="1">'
+                  + per("fontRef", 0) + per("ratio", 100) + per("spacing", 0) + per("relSz", 100) + per("offset", 0)
+                  + ("<hh:bold/>" if b else "")
+                  + '<hh:underline type="NONE" shape="SOLID" color="#000000"/><hh:strikeout shape="NONE" color="#000000"/>'
+                  '<hh:outline type="NONE"/><hh:shadow type="NONE" color="#B2B2B2" offsetX="10" offsetY="10"/></hh:charPr>')
+    side = lambda n: f'<hh:{n} type="NONE" width="0.1 mm" color="#000000"/>'  # noqa: E731
+    paras = ""
+    for i, (al, prev, nxt) in enumerate([("JUSTIFY", 0, 0), ("CENTER", 0, 600), ("LEFT", 1200, 300), ("LEFT", 0, 0)]):
+        left = 1400 if i == 3 else 0
+        paras += (f'<hh:paraPr id="{i}" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" suppressLineNumbers="0" checked="0">'
+                  f'<hh:align horizontal="{al}" vertical="BASELINE"/><hh:heading type="NONE" idRef="0" level="0"/>'
+                  '<hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" widowOrphan="0" keepWithNext="0" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/>'
+                  '<hh:autoSpacing eAsianEng="0" eAsianNum="0"/>'
+                  f'<hh:margin><hc:intent value="0" unit="HWPUNIT"/><hc:left value="{left}" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/>'
+                  f'<hc:prev value="{prev}" unit="HWPUNIT"/><hc:next value="{nxt}" unit="HWPUNIT"/></hh:margin>'
+                  '<hh:lineSpacing type="PERCENT" value="160" unit="HWPUNIT"/>'
+                  '<hh:border borderFillIDRef="1" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/></hh:paraPr>')
+    return ('<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>'
+            f'<hh:head {_HX} version="1.4" secCnt="1">'
+            '<hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/><hh:refList>'
+            f'<hh:fontfaces itemCnt="7">{fonts}</hh:fontfaces>'
+            '<hh:borderFills itemCnt="1"><hh:borderFill id="1" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">'
+            '<hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>'
+            + side("leftBorder") + side("rightBorder") + side("topBorder") + side("bottomBorder")
+            + '<hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/></hh:borderFill></hh:borderFills>'
+            f'<hh:charProperties itemCnt="{len(_CHARS)}">{chars}</hh:charProperties>'
+            '<hh:tabProperties itemCnt="1"><hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/></hh:tabProperties>'
+            f'<hh:paraProperties itemCnt="4">{paras}</hh:paraProperties>'
+            '<hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles>'
+            '</hh:refList><hh:compatibleDocument targetProgram="HWP201X"><hh:layoutCompatibility/></hh:compatibleDocument>'
+            '<hh:docOption><hh:linkinfo path="" pageInherit="0" footnoteInherit="0"/></hh:docOption></hh:head>')
+
+
+def _hx_section(paras):
+    """paras: [(문단모양, [(글자모양, 글), ...]), ...]"""
+    sec_pr = ('<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" tabStopVal="4000" tabStopUnit="HWPUNIT" '
+              'outlineShapeIDRef="0" memoShapeIDRef="0" textVerticalWidthHead="0" masterPageCnt="0">'
+              '<hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/><hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/>'
+              '<hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/>'
+              '<hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/>'
+              '<hp:pagePr landscape="WIDELY" width="59528" height="84186" gutterType="LEFT_ONLY">'
+              '<hp:margin header="2835" footer="2835" gutter="0" left="5669" right="5669" top="4252" bottom="4252"/></hp:pagePr>'
+              '<hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER">'
+              '<hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill></hp:secPr>'
+              '<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" sameGap="0"/></hp:ctrl>')
+    out = []
+    for n, (pp, runs) in enumerate(paras):
+        body = "".join(f'<hp:run charPrIDRef="{c}"><hp:t>{html.escape(str(t), quote=False)}</hp:t></hp:run>' for c, t in runs if t != "")
+        if not body:
+            body = '<hp:run charPrIDRef="0"/>'
+        if n == 0:
+            body = f'<hp:run charPrIDRef="0">{sec_pr}</hp:run>' + body
+        out.append(f'<hp:p id="{n}" paraPrIDRef="{pp}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">{body}</hp:p>')
+    return f'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hs:sec {_HX}>' + "".join(out) + "</hs:sec>"
+
+
+def _write_hwpx(path, title, paras):
+    import zipfile
+    tmp = path + ".tmp"
+    with zipfile.ZipFile(tmp, "w") as z:
+        z.writestr(zipfile.ZipInfo("mimetype"), "application/hwp+zip", compress_type=zipfile.ZIP_STORED)
+        d = zipfile.ZIP_DEFLATED
+        z.writestr("version.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" '
+                   'tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="0" buildNumber="1" os="1" xmlVersion="1.4" application="Hancom Office Hangul" appVersion="12, 0, 0, 0 WIN32LEWindows_10"/>', d)
+        z.writestr("META-INF/container.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" '
+                   'xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf"><ocf:rootfiles><ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/>'
+                   '</ocf:rootfiles></ocf:container>', d)
+        z.writestr("META-INF/manifest.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>', d)
+        z.writestr("Contents/content.hpf", f'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><opf:package {_HX} version="" unique-identifier="" id="">'
+                   f'<opf:metadata><opf:title>{html.escape(title)}</opf:title><opf:language>ko</opf:language></opf:metadata>'
+                   '<opf:manifest><opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>'
+                   '<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>'
+                   '<opf:item id="settings" href="settings.xml" media-type="application/xml"/></opf:manifest>'
+                   '<opf:spine><opf:itemref idref="header" linear="yes"/><opf:itemref idref="section0" linear="yes"/></opf:spine></opf:package>', d)
+        z.writestr("Contents/header.xml", _hx_header(), d)
+        z.writestr("Contents/section0.xml", _hx_section(paras), d)
+        z.writestr("settings.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" '
+                   'xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"><ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>', d)
+        z.writestr("Preview/PrvText.txt", "\r\n".join("".join(t for _, t in runs) for _, runs in paras)[:2000], d)
+    os.replace(tmp, path)
+
+
+def save_tm_report(body):
+    """화면에서 보낸 내일투자종목 순위 → 문서\\0내일투자종목알림\\내일투자종목알림_YYYY-MM-DD(요일).hwpx"""
+    day = str(body.get("day") or "")
+    if not re.fullmatch(r"20\d{6}", day):
+        raise ValueError("날짜가 잘못되었습니다")
+    rows = [r for r in (body.get("rows") or []) if isinstance(r, dict)][:200]
+    wd = "월화수목금토일"[dt.date(int(day[:4]), int(day[4:6]), int(day[6:])).weekday()]
+    made = str(body.get("made") or "")[:20]
+    title = f"내일투자종목알림 리포트 {int(day[:4])}년 {int(day[4:6])}월 {int(day[6:])}일({wd})"
+    num = lambda v, f="{:,.0f}": (f.format(v) if isinstance(v, (int, float)) else "-")  # noqa: E731
+    pct = lambda v: (f"{v:+.2f}%" if isinstance(v, (int, float)) else "-")  # noqa: E731
+    sg = lambda v: (f"{v:+d}" if isinstance(v, int) else "-")  # noqa: E731
+    P = [(1, [(1, title)]),
+         (1, [(3, f"{made} 작성 · 국내 관심종목 {len(rows)}종목 · 주가 레이더")])]
+    c = body.get("ctx") or {}
+    if c:
+        P.append((0, [(6, "해외 선행지표  "), (0, f"나스닥 선물 {pct(c.get('nqf'))} · 나스닥 {pct(c.get('nq'))} · 필라델피아 반도체 {pct(c.get('sox'))}"
+                                               + (f" · 시나리오: {c.get('sc')}" if c.get("sc") else ""))]))
+    P.append((2, [(2, "■ 내일 상승 기대 TOP 10")]))
+    for i, r in enumerate(rows[:10]):
+        P.append((0, [(4, f"{i + 1}위  "), (6, str(r.get("name", ""))), (3, f"  {r.get('sec') or ''}"),
+                      (0, f"  ·  {r.get('total')}점 {r.get('grade') or ''}  ·  {num(r.get('price'))}원 {pct(r.get('chgPct'))}")]))
+    P.append((2, [(2, "■ 전체 순위와 근거")]))
+    for i, r in enumerate(rows):
+        p = r.get("P") or {}
+        P.append((2, [(4, f"{i + 1}위  "), (6, f"{r.get('name', '')} ({r.get('code', '')})"), (3, f"   {r.get('sec') or ''}"),
+                      (4, f"   {r.get('total')}점 "), (0, r.get("grade") or "")]))
+        if r.get("memo"):
+            P.append((3, [(3, f"주요 제품·특징: {r['memo']}")]))
+        vx = r.get("vx")
+        P.append((3, [(0, f"현재가 {num(r.get('price'))}원  {pct(r.get('chgPct'))}" + (f"  ·  거래량 20일 평균의 {vx:.1f}배" if isinstance(vx, (int, float)) else ""))]))
+        P.append((3, [(3, f"점수: 캔들 {sg(p.get('candle'))} · 거래량 {sg(p.get('vol'))} · 추세 {sg(p.get('trend'))} · 주도주 {sg(p.get('lead'))} · 선행지표 {sg(p.get('pre'))} · 수급 {sg(p.get('flow'))}")]))
+        if r.get("why"):
+            P.append((3, [(0, "근거: " + " · ".join(map(str, r["why"])))]))
+        if r.get("minus"):
+            P.append((3, [(5, "주의: " + " · ".join(map(str, r["minus"])))]))
+    P.append((0, [(3, "")]))
+    P.append((0, [(3, "점수: 캔들(최대 25)·거래량(최대 20)·추세(최대 15)·시장 주도주(최대 20)·해외 선행지표(±15)·외국인·기관 수급(±10). "
+                      "정보 제공용이며 다음날 상승을 보장하지 않습니다.")]))
+    os.makedirs(TM_DIR, exist_ok=True)
+    path = os.path.join(TM_DIR, f"내일투자종목알림_{day[:4]}-{day[4:6]}-{day[6:]}({wd}).hwpx")
+    _write_hwpx(path, title, P)
+    return {"ok": True, "path": path, "file": os.path.basename(path)}
+
+
 def get_pin():
     if os.path.exists(PIN_FILE):
         pin = open(PIN_FILE, encoding="utf-8").read().strip()
@@ -3144,7 +3300,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._login()
         if not self._authed():
             return self._json({"error": "PIN 로그인이 필요합니다"}, 401)
-        if u.path != "/api/chat":
+        if u.path not in ("/api/chat", "/api/tm-report"):
             return self._json({"error": "없는 주소입니다"}, 404)
         n = int(self.headers.get("Content-Length") or 0)
         if n > 2_000_000:
@@ -3153,6 +3309,11 @@ class Handler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}")
         except ValueError:
             return self._json({"error": "잘못된 요청"}, 400)
+        if u.path == "/api/tm-report":  # 내일투자종목 리포트 → 한글 문서 저장
+            try:
+                return self._json(save_tm_report(body))
+            except (ValueError, OSError) as e:
+                return self._json({"error": f"리포트를 저장하지 못했습니다 ({e})"}, 400)
         st = ai_status()
         if not st["available"]:
             return self._json({"error": st["reason"]}, 503)
