@@ -2843,7 +2843,7 @@ STATIC = {"/": "index.html", "/index.html": "index.html"}  # 이 파일 외에�
 _fails = {}
 
 
-# ───────── 내일투자종목알림 리포트 → 한글 문서(HWPX)로 '문서\0내일투자종목알림' 폴더에 저장 ─────────
+# ───────── 내일투자종목알림 리포트 → 한글 문서(HWPX)로 '문서\0내일의투자종목알림' 폴더에 저장 ─────────
 def _docs_dir():
     """Windows '문서' 폴더 (OneDrive 등으로 옮겨져 있어도 실제 위치)"""
     try:
@@ -2856,7 +2856,7 @@ def _docs_dir():
     return os.path.join(os.path.expanduser("~"), "Documents")
 
 
-TM_DIR = os.path.join(_docs_dir(), "0내일투자종목알림")
+TM_DIR = r"C:\Users\user\Documents\0내일의투자종목알림"  # 사용자가 정한 리포트 저장 폴더
 _HX = ('xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" '
        'xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" '
        'xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf" '
@@ -2955,7 +2955,7 @@ def _write_hwpx(path, title, paras):
 
 
 def save_tm_report(body):
-    """화면에서 보낸 내일투자종목 순위 → 문서\\0내일투자종목알림\\내일투자종목알림_YYYY-MM-DD(요일).hwpx"""
+    """화면에서 보낸 내일투자종목 순위 → 문서\\0내일의투자종목알림\\내일투자종목알림_YYYY-MM-DD(요일).hwpx"""
     day = str(body.get("day") or "")
     if not re.fullmatch(r"20\d{6}", day):
         raise ValueError("날짜가 잘못되었습니다")

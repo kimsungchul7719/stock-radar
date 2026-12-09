@@ -5903,7 +5903,7 @@ async function tmSpk(codes){for(let i=0;i<codes.length;i+=40){for(let w=0;w<20&&
 document.getElementById("tmGo").addEventListener("click",()=>{TMX.day=null;TMX.extAt=0;tmRun(false);});
 document.getElementById("tmOn").addEventListener("change",e=>{TM.on=e.target.checked;tmSave();toast(TM.on?"평일 15:20에 내일투자종목 순위를 확정해 알림으로 보내 드립니다.":"내일투자종목 자동 알림을 껐습니다.");});
 document.getElementById("tmVoice").addEventListener("change",e=>{TM.voice=e.target.checked;tmSave();});
-/* 매일 20:30 리포트 → 서버가 한글 문서(.hwpx)로 '문서\0내일투자종목알림'에 저장 (날짜가 들어간 제목) */
+/* 매일 20:30 리포트 → 서버가 한글 문서(.hwpx)로 '문서\0내일의투자종목알림'에 저장 (날짜가 들어간 제목) */
 async function tmFileSave(manual){
   if(TMX.busy){if(manual)toast("순위를 계산하는 중입니다. 잠시 뒤 다시 눌러 주세요.");return false;}
   const syms=tmSyms();if(!syms.length||syms.filter(s=>wdata[s]&&!wdata[s].error).length<syms.length*0.8){if(manual)toast("관심종목 시세를 아직 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.");return false;}
@@ -5912,7 +5912,7 @@ async function tmFileSave(manual){
   try{const r=await fetch("/api/tm-report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({day,made,ctx:TMX.ctx,
       rows:rows.map(r=>({name:r.name,code:r.code,sec:r.sec,memo:r.memo,total:r.total,grade:r.grade,price:r.price,chgPct:r.chgPct,vx:r.vx,P:r.P,why:r.why,minus:r.minus}))})});
     const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||r.status);
-    store.set("tmFileDay",day);toast(`📄 한글 리포트를 저장했습니다: 문서\0내일투자종목알림\${j.file}`);return true;
+    store.set("tmFileDay",day);toast(`📄 한글 리포트를 저장했습니다: 문서\0내일의투자종목알림\${j.file}`);return true;
   }catch(e){toast("한글 리포트를 저장하지 못했습니다: "+e.message+(String(e.message).includes("없는 주소")?" (서버를 다시 시작해 주세요)":""));return false;}}
 document.getElementById("tmFile").checked=TM.file;
 document.getElementById("tmFile").addEventListener("change",e=>{TM.file=e.target.checked;tmSave();toast(TM.file?"평일 20:30에 내일투자종목 리포트를 한글 문서로 저장합니다.":"한글 리포트 자동 저장을 껐습니다.");});
