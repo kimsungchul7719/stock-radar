@@ -2773,7 +2773,7 @@ function fairHtml(s,px){if(!isKR(s))return "";const f=FAIR.d[s];
     <line x1="30" x2="68" y1="47" y2="47" stroke="#16a34a" stroke-width="1.6" stroke-dasharray="3 2"/>
     <line x1="24" x2="72" y1="${Y}" y2="${Y}" stroke="${col}" stroke-width="2.6"/><circle cx="71" cy="${Y}" r="2.8" fill="${col}"/></svg>`;
   const why=(f.methods||[]).map(m=>`<div>· ${esc(m.label)} ${fmtP(m.v,s)} — ${esc(m.note)}</div>`).join("");
-  return `<div class="fairbox" title="${esc(tip)}">${svg}<div class="ft"><span class="fst" style="background:${col}">${st}</span> <b style="color:${col}">${g>=0?"+":""}${(g*100).toFixed(1)}%</b><br>적정주가 <b>${fmtP(f.fair,s)}</b><br>지금 ${fmtP(px,s)}<br><span style="color:${col}">${tip}</span>
+  return `<div class="fairbox" title="${esc(tip)}">${svg}<div class="ft"><span class="fst" style="background:${col}">${st}</span> <b style="color:${col}">${g>=0?"+":""}${(g*100).toFixed(1)}%</b><br>적정주가 <b>${fmtP(f.fair,s)}</b><br>지금 ${fmtP(px,s)}<br>${f.bps>0?`<span title="지금 주가 ÷ 주당순자산(BPS ${fmtP(f.bps,s)}) · 1배보다 낮으면 회사 자산가치보다 싸게 거래되는 것">자산가치 대비 주가(PBR) <b>${(px/f.bps).toFixed(2)}배</b>${f.peerPbr?`<br><span class="cd" style="display:inline">같은 업종 PBR 중앙값 ${f.peerPbr.toFixed(2)}배</span>`:""}</span><br>`:""}<span style="color:${col}">${tip}</span>
     <details onclick="event.stopPropagation()"><summary>평가 근거 ${(f.methods||[]).length}가지 (중앙값)</summary>${why}${f.peers&&f.peers.length?`<div>비교한 같은 업종: ${f.peers.map(esc).join(", ")}</div>`:""}</details></div></div>`;}
 function renderWatch(){fairLoad(watch.map(w=>w.s));if(!renderWatch.spk){renderWatch.spk=1;tmSpk(watch.filter(w=>isKR(w.s)).map(w=>codeOf(w.s))).finally(()=>{renderWatch.spk=0;});}  // 그래프는 40종목씩
   if(grpAt||grpBusy)renderGroups();
