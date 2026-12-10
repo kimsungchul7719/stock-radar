@@ -2209,6 +2209,76 @@ def fund(symbol):
     return cached(("fund", symbol), 3600 * 6, run)
 
 
+# ───────── 적정주가 (기업가치 지표 여러 개의 중앙값) ─────────
+def _integ(code):
+    return cached(("integ", code), 3600 * 6, lambda: get_json(
+        f"https://m.stock.naver.com/api/stock/{code}/integration", "https://m.stock.naver.com/"))
+
+
+def _med(xs):
+    xs = sorted(x for x in xs if x)
+    if not xs:
+        return None
+    n = len(xs)
+    return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2
+
+
+def _fair_kr(code):
+    j = _integ(code)
+    if j.get("stockEndType") == "etf":
+        return {"etf": True}
+    i = _infos(j.get("totalInfos"))
+    g = lambda k: num(i.get(k)) if i.get(k) not in (None, "", "-", "N/A") else None  # noqa: E731
+    eps, bps, ceps, per, pbr = g("eps"), g("bps"), g("cnsEps"), g("per"), g("pbr")
+    tgt = num((j.get("consensusInfo") or {}).get("priceTargetMean")) or None
+    # 같은 업종 회사들의 PER·PBR 중앙값 (지나친 값은 뺌)
+    pp, pb, names = [], [], []
+    for x in (j.get("industryCompareInfo") or [])[:7]:
+        c = x.get("itemCode")
+        if not c or c == code:
+            continue
+        try:
+            k = _infos(_integ(c).get("totalInfos"))
+        except Exception:  # noqa: BLE001
+            continue
+        v, b = num(k.get("per")), num(k.get("pbr"))
+        if v and 0 < v <= 60:
+            pp.append(v)
+        if b and 0 < b <= 15:
+            pb.append(b)
+        names.append(x.get("stockName"))
+    peer_per, peer_pbr = _med(pp), _med(pb)
+    e = ceps if ceps and ceps > 0 else eps
+    m = []
+    if e and e > 0 and peer_per:
+        m.append({"k": "per", "label": "업종 PER", "v": e * peer_per,
+                  "note": f"{'올해 예상' if e == ceps else '최근'} EPS {e:,.0f}원 × 같은 업종 PER 중앙값 {peer_per:.1f}배"})
+    if bps and bps > 0 and peer_pbr:
+        m.append({"k": "pbr", "label": "업종 PBR", "v": bps * peer_pbr,
+                  "note": f"BPS {bps:,.0f}원 × 같은 업종 PBR 중앙값 {peer_pbr:.2f}배"})
+    if e and e > 0 and bps and bps > 0:
+        roe = e / bps
+        m.append({"k": "srim", "label": "S-RIM", "v": bps * roe / 0.08,
+                  "note": f"BPS {bps:,.0f}원 × ROE {roe * 100:.1f}% ÷ 요구수익률 8%"})
+    if tgt:
+        m.append({"k": "tgt", "label": "증권사 목표가", "v": tgt, "note": f"증권사 목표주가 평균 {tgt:,.0f}원"})
+    fair = _med([x["v"] for x in m])
+    return {"fair": round(fair) if fair else None, "methods": m, "eps": eps, "bps": bps, "cnsEps": ceps,
+            "per": per, "pbr": pbr, "peerPer": peer_per, "peerPbr": peer_pbr, "peers": names[:6],
+            "loss": bool(eps is not None and eps <= 0)}
+
+
+def fair(symbol):
+    def run():
+        try:
+            if symbol.endswith((".KS", ".KQ")):
+                return _fair_kr(symbol[:6])
+        except Exception:  # noqa: BLE001
+            return None
+        return None
+    return cached(("fair", symbol), 3600 * 6, run)
+
+
 # ───────── 네이버: 종목 뉴스·공시 (추천 근거용) ─────────
 GOOD_WORDS = ("수주", "공급계약", "계약 체결", "계약체결", "흑자", "최대 실적", "사상 최대", "사상최대", "역대 최대",
               "서프라이즈", "상회", "호실적", "호조", "급증", "목표가 상향", "목표주가 상향", "상향", "자사주", "소각",
@@ -3357,6 +3427,9 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/api/fund":
                 syms = [s.strip() for s in (qs.get("symbols", [""])[0]).split(",") if SYMBOL_RE.match(s.strip())][:80]
                 return self._json({"rows": dict(zip(syms, _pool.map(fund, syms)))})
+            if u.path == "/api/fair":
+                syms = [s.strip() for s in (qs.get("symbols", [""])[0]).split(",") if SYMBOL_RE.match(s.strip())][:80]
+                return self._json({"rows": dict(zip(syms, _pool.map(fair, syms)))})
             if u.path == "/api/chart":
                 s = qs.get("symbol", [""])[0].strip()
                 if not SYMBOL_RE.match(s):
