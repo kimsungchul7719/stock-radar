@@ -1375,6 +1375,20 @@ _sor_saved = [0.0]
 _spark_codes = set()  # 실선 그래프를 요청한 종목 — 아침장 표본에도 넣음
 
 
+_spark_sfx = {}  # 종목번호 → ".KS"/".KQ" (야후 일봉 이름)
+
+
+def _spark_base(code, day):
+    """그 날 전 거래일의 정규장 공식 종가 (등락률 기준과 같게) — 야후 KRX 일봉"""
+    for sfx in ([_spark_sfx[code]] if code in _spark_sfx else [".KS", ".KQ"]):
+        rows = krx_daily(code + sfx)
+        if rows:
+            _spark_sfx[code] = sfx
+            prior = [c for d, c in rows if d < day]
+            return prior[-1] if prior else None
+    return None
+
+
 def _spark_one(code):
     """오늘(장 전·주말이면 마지막 거래일) 하루 가격 흐름 [epoch, 가격] — 아침 NXT 표본 + 네이버 1분봉(09:00~20:00)"""
     now = dt.datetime.now(KST)
@@ -1405,7 +1419,7 @@ def _spark_one(code):
             if len(pts) > 240:  # 그림용으로 줄임 (처음·끝은 그대로)
                 step = len(pts) / 240
                 pts = [pts[int(i * step)] for i in range(240)] + [pts[-1]]
-            return {"day": day, "open": pts[0][1], "pts": pts}
+            return {"day": day, "open": pts[0][1], "base": _spark_base(code, day), "pts": pts}
         if back == 0 and now.hour * 60 + now.minute >= 480:
             continue
     return None
@@ -1416,7 +1430,7 @@ def kr_spark(codes):
     out = {}
     live = _nxt_session_now() or _krx_open_now()
     for c in codes:
-        r = cached(("spark", c), 60 if live else 600, lambda c=c: _spark_one(c))
+        r = cached(("spark", c), 25 if live else 600, lambda c=c: _spark_one(c))
         if r:
             out[c] = r
     return {"rows": out}
