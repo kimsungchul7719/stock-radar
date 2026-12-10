@@ -1035,7 +1035,8 @@ def _pb_one(r, today, live):
             **_pb_peak([b for b in bars if b[0] >= _months_ago(today, 3)] or bars),
             "ago": {k: _ago(bars, _months_ago(today, m)) for k, m in (("m1", 1), ("m3", 3), ("m6", 6))},
             "peaks": {**{k: _pb_peak([b for b in bars if b[0] >= _months_ago(today, m)] or bars)
-                         for k, m in (("m1", 1), ("m3", 3), ("m6", 6))}, "d5": _pb_peak([b for b in bars if b[0] >= (dt.datetime.strptime(today, "%Y%m%d") - dt.timedelta(days=7)).strftime("%Y%m%d")] or bars[-6:])},  # 일주일전기준
+                         for k, m in (("m1", 1), ("m3", 3), ("m6", 6))}, "d5": _pb_peak([b for b in bars if b[0] >= (dt.datetime.strptime(today, "%Y%m%d") - dt.timedelta(days=7)).strftime("%Y%m%d")] or bars[-6:]),
+                      "d10": _pb_peak([b for b in bars if b[0] >= (dt.datetime.strptime(today, "%Y%m%d") - dt.timedelta(days=10)).strftime("%Y%m%d")] or bars[-8:])},  # 일주일전·10일전기준
             "pts": [[b[0], b[1]] for b in bars if b[0] >= _months_ago(today, 6)],  # 기간 그래프용 6개월 종가
             "tradeValue": r["tradeValue"], "mcap": r.get("mcap")}
 
@@ -3190,6 +3191,32 @@ def build_free_doc(body):
     return title, P, name if name.endswith(".hwpx") else name + ".hwpx"
 
 
+HOLD_FILE = os.path.join(ROOT, "hold.json")  # 보유종목 저장 (브라우저를 바꾸거나 다시 켜도 그대로)
+
+
+def load_hold():
+    try:
+        with open(HOLD_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) and isinstance(d.get("hold"), list) else {"hold": None, "at": 0}
+    except (OSError, ValueError):
+        return {"hold": None, "at": 0}
+
+
+def save_hold(body):
+    hold, at = body.get("hold"), body.get("at")
+    if not isinstance(hold, list) or not isinstance(at, (int, float)):
+        raise ValueError("보유종목 형식이 맞지 않습니다")
+    cur = load_hold()
+    if cur.get("at", 0) > at:  # 더 새것이 이미 저장돼 있으면 덮어쓰지 않음
+        return cur
+    tmp = HOLD_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"hold": hold, "at": at}, f, ensure_ascii=False)
+    os.replace(tmp, HOLD_FILE)
+    return {"hold": hold, "at": at}
+
+
 def get_pin():
     if os.path.exists(PIN_FILE):
         pin = open(PIN_FILE, encoding="utf-8").read().strip()
@@ -3318,6 +3345,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"error": "PC에서만 볼 수 있습니다"}, 403)
             ip = lan_ip()
             return self._json({"lan": LAN, "url": f"http://{ip}:{PORT}" if ip else None, "pin": get_pin() if LAN else None})
+        if u.path == "/api/hold":
+            return self._json(load_hold())
         try:
             if u.path == "/api/batch":
                 syms = [s.strip() for s in (qs.get("symbols", [""])[0]).split(",") if s.strip()]
@@ -3499,7 +3528,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._login()
         if not self._authed():
             return self._json({"error": "PIN 로그인이 필요합니다"}, 401)
-        if u.path not in ("/api/chat", "/api/tm-report", "/api/hwpx"):
+        if u.path not in ("/api/chat", "/api/tm-report", "/api/hwpx", "/api/hold"):
             return self._json({"error": "없는 주소입니다"}, 404)
         n = int(self.headers.get("Content-Length") or 0)
         if n > 2_000_000:
@@ -3508,6 +3537,12 @@ class Handler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}")
         except ValueError:
             return self._json({"error": "잘못된 요청"}, 400)
+        if u.path == "/api/hold":
+            try:
+                d = save_hold(body)
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            return self._json({"ok": True, "at": d["at"]})
         if u.path == "/api/hwpx":  # 보고서 → 한글 문서(HWPX) 내용을 돌려줌: 화면에서 저장 위치를 골라 저장
             try:
                 title, P, name = build_tm_doc(body) if body.get("kind") == "tm" else build_free_doc(body)
