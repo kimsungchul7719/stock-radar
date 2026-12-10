@@ -500,18 +500,18 @@ tr.hsold td{opacity:.6}
 /* 정규장순위100: [종목명 + 세로 버튼 묶음] 옆에 세로 그래프 박스 */
 #rankCard td.rk,#rankCard thead th:first-child,#ckCard td.rk,#ckCard thead th:first-child,#fdCard td.rk,#fdCard thead th:first-child,#c5Card td.rk,#c5Card thead th:first-child,#sfCard td.rk,#sfCard thead th:first-child,#srCard td.rk,#srCard thead th:first-child,#nfCard td.rk,#nfCard thead th:first-child,#nrCard td.rk,#nrCard thead th:first-child,#c1Card td.rk,#c1Card thead th:first-child{position:sticky;left:0;z-index:2;background:var(--card,#fff);font-size:15px;font-weight:800;color:var(--ink-2,#334155);text-align:center;min-width:34px}  /* 순위 칸 고정: 표를 좌우로 밀어도 보임 */
 #rankCard thead th:first-child,#ckCard thead th:first-child,#fdCard thead th:first-child,#c5Card thead th:first-child,#sfCard thead th:first-child,#srCard thead th:first-child,#nfCard thead th:first-child,#nrCard thead th:first-child,#c1Card thead th:first-child{z-index:3}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rkwrap{display:flex;align-items:flex-start;gap:10px}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rkinfo{display:flex;flex-direction:column;gap:6px;min-width:0}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rkinfo .nm{font-size:14.5px;white-space:nowrap}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rkv{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:96px}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rkv>*{margin:0!important;display:block;text-align:center;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px;border-radius:6px}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rkv .vtag{font-size:11px;padding:0 6px}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rkv .rksec{border-radius:6px;padding:0 6px}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rkwrap .spk.sq{margin:0}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rkstk{display:inline-block;margin-top:3px;padding:0 7px;border-radius:6px;font-size:11.5px;font-weight:800;line-height:18px}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rkstk.u{background:#fee2e2;color:#dc2626}:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rkstk.d{background:#dbeafe;color:#2563eb}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rksec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:18px;vertical-align:1px;background:#eef2f7;color:#475569;white-space:nowrap}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rksec.mine{background:#e6f6f2;color:#0f766e}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rkwrap{display:flex;align-items:flex-start;gap:10px}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rkinfo{display:flex;flex-direction:column;gap:6px;min-width:0}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rkinfo .nm{font-size:14.5px;white-space:nowrap}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rkv{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:96px}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rkv>*{margin:0!important;display:block;text-align:center;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px;border-radius:6px}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rkv .vtag{font-size:11px;padding:0 6px}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rkv .rksec{border-radius:6px;padding:0 6px}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rkwrap .spk.sq{margin:0}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rkstk{display:inline-block;margin-top:3px;padding:0 7px;border-radius:6px;font-size:11.5px;font-weight:800;line-height:18px}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rkstk.u{background:#fee2e2;color:#dc2626}:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rkstk.d{background:#dbeafe;color:#2563eb}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rksec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:18px;vertical-align:1px;background:#eef2f7;color:#475569;white-space:nowrap}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rksec.mine{background:#e6f6f2;color:#0f766e}
 #c1Card .c1sum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 #c1Card .c1k{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);min-width:120px}
 #c1Card .c1k b{display:block;font-size:18px;margin-top:2px}#c1Card .c1k span{font-size:12px;color:var(--ink-2)}
@@ -522,7 +522,7 @@ tr.hsold td{opacity:.6}
 #c1Card .rksec{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:18px;background:#eef2f7;color:#475569;white-space:nowrap}
 #c1Card .rksec.mine{background:#e6f6f2;color:#0f766e}#c1Card .rksec.hold{background:#fef2f2;color:#dc2626;font-weight:800;box-shadow:inset 0 0 0 1px #fca5a5}
 #rankCard td.pd{color:var(--ink-2);font-size:12.5px}#rankCard td.pd .cd{font-size:11.5px}#rankCard td.pd b.up{color:var(--up)}#rankCard td.pd b.down{color:var(--down)}
-:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card) .rksec.hold{background:#fef08a;color:#854d0e;font-weight:800;box-shadow:inset 0 0 0 1px #eab308}
+:is(#rankCard,#ckCard,#fdCard,#c5Card,#sfCard,#srCard,#nfCard,#nrCard,#c1Card,#tmBody) .rksec.hold{background:#fef08a;color:#854d0e;font-weight:800;box-shadow:inset 0 0 0 1px #eab308}
 #rankCard .nxl.hold{color:#dc2626}
 #rankCard .nxbar{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:flex-end;margin-top:8px}
 #rankCard .nxg{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:100%;overflow-x:auto}
@@ -6100,18 +6100,18 @@ function mkNear(o){  // o: {k:"lr"|"hr", hi:bool, view}
     if(!R.length&&q){B.innerHTML=`<div class="empty">"${esc(q)}"에 맞는 종목이 이 목록에 없습니다. ${X.uni==="watch"?"전체종목":"관심종목"} 버튼도 눌러 보세요.</div>`;return;}
     if(!R.length){if(!X.busy)B.innerHTML=`<div class="empty">${X.uni==="all"?`${W} 자료를 아직 받지 못했습니다.`:`국내 관심종목이 없거나 ${W} 자료를 아직 받지 못했습니다.`}</div>`;return;}
     const SC=(A=>Math.max(3,A[Math.min(A.length-1,Math.floor(A.length*0.9))]||3))(R.map(x=>Math.abs(x.gap)).sort((a,b)=>a-b));
-    B.innerHTML=`<div class="tw"><table class="nrtab"><thead><tr><th>순위</th><th class="l">종목</th>${o.hi?"":`<th>${W} 대비</th><th class="l">${W} 대비 위치<br><span class="th2">순위와 같은 눈금</span></th>`}<th class="l">${PL()} 그래프</th><th>${PL()} ${W}<br><span class="th2">날짜</span></th><th>현재가</th>${o.hi?`<th>${W} 대비</th><th class="l">${W} 대비 위치<br><span class="th2">순위와 같은 눈금</span></th>`:""}</tr></thead><tbody>${(document.getElementById(o.k+"Ord")&&X.ord==="desc"?R.map((x,k)=>[x,k]).reverse():R.map((x,k)=>[x,k])).map(([x,k])=>{const {s,r,px,gap}=x,ag=Math.abs(gap);
-        const pos=o.hi?100-Math.max(0,Math.min(100,ag/SC*100)):Math.max(0,Math.min(100,gap/SC*100));  // 순위 기준(최저·최고가 대비 %)과 같은 눈금이라 순위대로 늘어섬
+    B.innerHTML=`<div class="tw"><table class="nrtab"><thead><tr><th>순위</th><th class="l">종목</th><th>${W} 대비</th><th class="l">${W} 대비 위치<br><span class="th2">순위와 같은 눈금</span></th><th class="l">${PL()} 그래프</th><th>${PL()} ${W}<br><span class="th2">날짜</span></th><th>현재가</th></tr></thead><tbody>${(document.getElementById(o.k+"Ord")&&X.ord==="desc"?R.map((x,k)=>[x,k]).reverse():R.map((x,k)=>[x,k])).map(([x,k])=>{const {s,r,px,gap}=x,ag=Math.abs(gap);
+        const pos=Math.max(0,Math.min(100,(o.hi?-gap:gap)/SC*100));  // 순위 기준(최저·최고가 대비 %)과 같은 눈금이라 순위대로 늘어섬
         const near=o.hi?(x.brk?'<span class="tabadge buy">신고가</span>':ag<3?'<span class="tabadge buy">최고가 근처</span>':""):(x.brk?'<span class="tabadge sell">최저가 깸</span>':gap<3?'<span class="tabadge sell">최저가 근처</span>':"");
         const gapTd=`<td class="num"><b class="${o.hi?(ag<3?"up":""):(gap<3?"down":"")}" style="font-size:15px">${gap>=0?"+":""}${gap.toFixed(2)}%</b>${near?`<div>${near}</div>`:""}</td>`;
-        const barTd=`<td class="l"><div style="position:relative;width:160px;height:8px;border-radius:4px;background:linear-gradient(90deg,${o.hi?"#e2e8f0,#dc2626":"#2563eb,#e2e8f0"})" title="${o.hi?`오른쪽 끝 = ${PL()} 최고가, 왼쪽 끝 = 최고가보다 ${SC.toFixed(1)}% 아래`:`왼쪽 끝 = ${PL()} 최저가, 오른쪽 끝 = 최저가보다 ${SC.toFixed(1)}% 위`} · 지금 ${gap>=0?"+":""}${gap.toFixed(2)}%"><span style="position:absolute;left:${pos}%;top:-4px;width:4px;height:16px;border-radius:2px;background:#0f172a;transform:translateX(-50%)"></span></div><div class="cd" style="margin-top:3px;display:flex;justify-content:space-between;width:160px"><span>${o.hi?`-${SC.toFixed(0)}%`:"최저가"}</span><span>${o.hi?"최고가":`+${SC.toFixed(0)}%`}</span></div><div class="cd" style="white-space:nowrap">${PL()} 최저 ${fmtP(x.lo,s)} · 최고 ${fmtP(x.hi,s)}</div></td>`;
+        const barTd=`<td class="l"><div style="position:relative;width:160px;height:8px;border-radius:4px;background:linear-gradient(90deg,${o.hi?"#dc2626,#e2e8f0":"#2563eb,#e2e8f0"})" title="${o.hi?`왼쪽 끝 = ${PL()} 최고가, 오른쪽 끝 = 최고가보다 ${SC.toFixed(1)}% 아래`:`왼쪽 끝 = ${PL()} 최저가, 오른쪽 끝 = 최저가보다 ${SC.toFixed(1)}% 위`} · 지금 ${gap>=0?"+":""}${gap.toFixed(2)}%"><span style="position:absolute;left:${pos}%;top:-4px;width:4px;height:16px;border-radius:2px;background:#0f172a;transform:translateX(-50%)"></span></div><div class="cd" style="margin-top:3px;display:flex;justify-content:space-between;width:160px"><span>${W}</span><span>${o.hi?"-":"+"}${SC.toFixed(0)}%</span></div><div class="cd" style="white-space:nowrap">${PL()} 최저 ${fmtP(x.lo,s)} · 최고 ${fmtP(x.hi,s)}</div></td>`;
         return `<tr><td class="num"><b>${x.rk}</b></td>
           <td class="l"><div class="nm">${esc(nameOf(s))}${vTag(s)}${addWBtn(s)}</div><div class="cd">${codeOf(s)}${grpOf(s)?" · "+esc(grpOf(s)):""}</div></td>
-          ${o.hi?"":gapTd+barTd}
+          ${gapTd+barTd}
           <td class="l">${spk(s,r,px)}</td>
           <td class="num"><b>${fmtP(x.ref,s)}</b><div class="cd">${fd(x.day)}</div></td>
           <td class="num"><b>${fmtP(px,s)}</b>${x.chg!=null?`<div class="${cls(x.chg)}" style="font-size:12px">오늘 ${x.chg>0?"+":""}${(+x.chg).toFixed(2)}%</div>`:""}</td>
-          ${o.hi?gapTd+barTd:""}</tr>`;}).join("")}</tbody></table></div>`;}
+          </tr>`;}).join("")}</tbody></table></div>`;}
   let qT=null;$("Q").addEventListener("input",()=>{clearTimeout(qT);qT=setTimeout(render,150);});
   document.querySelector(`[data-totop="${o.k}"]`).addEventListener("click",()=>{document.querySelector(`[data-view="${o.view}"]`).scrollIntoView({behavior:"smooth",block:"start"});window.scrollTo({top:0,behavior:"smooth"});});
   document.getElementById(o.k+"Ord")?.addEventListener("click",e=>{const b=e.target.closest("[data-ord]");if(!b)return;X.ord=X.ord==="desc"?"asc":"desc";store.set(o.k+"Ord",X.ord);render();});
@@ -6381,7 +6381,7 @@ function tmRender(){const B=document.getElementById("tmBody");if(!B)return;
   const gc=g=>g==="상승 유력"?"background:#dc2626;color:#fff":g==="상승 기대"?"background:#fee2e2;color:#b91c1c":g==="관망"?"background:#f1f5f9;color:#475569":"background:#dbeafe;color:#1d4ed8";
   B.innerHTML=ctxTxt+`<div class="tw"><table class="grptbl"><thead><tr><th class="l">#</th><th class="l">종목 <span style="font-weight:400;font-size:11px">· 섹터 / 주요 제품·특징</span></th><th>내일 점수</th><th class="l">오늘 캔들</th><th>현재가 · 등락</th><th title="캔들·거래량·추세·주도주·선행지표·수급">캔들 · 거래량 · 추세<br>주도주 · 선행 · 수급</th><th class="l">근거</th></tr></thead><tbody>${rows.map((r,i)=>{const s=r.s,h=holdOf(s);
     return `<tr class="click" data-tmo="${s}"><td class="l rk">${i+1}</td>
-      <td class="l" style="white-space:normal;min-width:200px;max-width:300px"><div class="nm"${h?' style="color:#dc2626"':""}>${esc(nameOf(s,r.name))}${spkHtml(s,true)}${vTag(s)}${r.sec?` <span class="tabadge">${esc(r.sec)}</span>`:""}${h?' <span class="tabadge" style="background:#fef08a;color:#854d0e">보유</span>':""}</div><div class="cd" style="color:var(--teal-2)">${r.memo?esc(r.memo):`<span class="muted">${r.code}</span>`}</div>${addWBtnB(s)}</td>
+      <td class="l" style="white-space:normal;min-width:300px"><div class="rkwrap"><div class="rkinfo" style="width:150px"><div class="nm"${h?' style="color:#dc2626"':""}>${esc(nameOf(s,r.name))}${h?' <span class="tabadge" style="background:#fef08a;color:#854d0e">보유</span>':""}</div><div class="rkv">${vTag(s)}${r.sec?`<span class="tabadge">${esc(r.sec)}</span>`:""}</div><div class="cd" style="color:var(--teal-2);white-space:normal">${r.memo?esc(r.memo):`<span class="muted">${r.code}</span>`}</div>${addWBtn(s).trim()}</div>${spkHtml(s,true)}</div></td>
       <td class="num"><b style="font-size:15px">${r.total}</b><div><span class="tabadge" style="${gc(r.grade)}">${r.grade}</span></div></td>
       ${r.open?candleCell(r):`<td class="l">-</td>`}
       <td class="num">${fmtP(r.price,s)}<div class="${cls(r.chgPct)}" style="font-weight:700">${fmtPct(r.chgPct,false)}</div>${r.vx!=null?`<div class="cd">거래량 ${r.vx.toFixed(1)}배</div>`:""}</td>
