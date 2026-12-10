@@ -1035,7 +1035,7 @@ def _pb_one(r, today, live):
             **_pb_peak([b for b in bars if b[0] >= _months_ago(today, 3)] or bars),
             "ago": {k: _ago(bars, _months_ago(today, m)) for k, m in (("m1", 1), ("m3", 3), ("m6", 6))},
             "peaks": {**{k: _pb_peak([b for b in bars if b[0] >= _months_ago(today, m)] or bars)
-                         for k, m in (("m1", 1), ("m3", 3), ("m6", 6))}, "d5": _pb_peak(bars[-6:])},
+                         for k, m in (("m1", 1), ("m3", 3), ("m6", 6))}, "d5": _pb_peak([b for b in bars if b[0] >= (dt.datetime.strptime(today, "%Y%m%d") - dt.timedelta(days=7)).strftime("%Y%m%d")] or bars[-6:])},  # 일주일전기준
             "tradeValue": r["tradeValue"], "mcap": r.get("mcap")}
 
 

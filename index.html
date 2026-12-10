@@ -951,35 +951,36 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
 </section>
 <!-- ═════ 내일투자종목알림 ═════ -->
 <section data-view="lowrank" class="content" style="padding:0" hidden>
-  <div class="card"><div class="ch"><h2>최저가근접순위</h2><span class="sub">오늘 기준 고른 기간(6개월·3개월·1개월·5일) 안의 가장 낮은 가격(최저가)에 현재가가 가까운 순서</span><button class="btn sm" id="lrGo" type="button">새로 고침</button></div><div class="cb">
+  <div class="card"><div class="ch"><h2>최저가근접순위</h2><span class="sub">오늘 기준 고른 기간(6개월·3개월·1개월·일주일) 안의 가장 낮은 가격(최저가)에 현재가가 가까운 순서</span><button class="btn sm" id="lrGo" type="button">새로 고침</button></div><div class="cb">
     <div class="tabar" style="margin:0 0 8px"><div class="perbar" id="lrUni" role="group" aria-label="종목군" style="margin:0;border:2px solid var(--teal);border-radius:10px;padding:2px"><button data-uni="all" type="button">전체종목</button><button data-uni="watch" type="button">관심종목</button></div>
-    <div class="perbar" id="lrPer" role="group" aria-label="최저가 기간" style="margin:0"><button data-np="m6" type="button">6개월전기준</button><button data-np="m3" type="button">3개월전기준</button><button data-np="m1" type="button">1개월전기준</button><button data-np="d5" type="button">5일전기준</button></div></div>
+    <div class="perbar" id="lrPer" role="group" aria-label="최저가 기간" style="margin:0"><button data-np="m6" type="button">6개월전기준</button><button data-np="m3" type="button">3개월전기준</button><button data-np="m1" type="button">1개월전기준</button><button data-np="d5" type="button">일주일전기준</button></div></div>
     <p class="sub" id="lrStat" style="margin:0"></p>
     <div id="lrBody" style="margin-top:10px"></div>
-    <p class="sub" style="margin-top:10px">기준값: 고른 기간(6개월전·3개월전·1개월전기준 = 오늘에서 그만큼 전 날부터 오늘까지, 5일전기준 = 최근 5거래일) 정규장 일봉 중 가장 낮은 저가(장중 최저가) · 최저가 대비: (현재가 ÷ 최저가 − 1) — 0%에 가까울수록 최저가 근처이고, 마이너스면 3개월 최저가를 새로 깬 것 · 그래프: 고른 기간의 종가(오늘은 현재가) · 파란 점선 = 3개월 최저가, 파란 점 = 최저가 날, 검은 점 = 지금 · 현재가는 관심종목 시세(장중 실시간), 없으면 마지막 정규장 종가 · 장중 1분마다 다시 계산</p>
+    <p class="sub" style="margin-top:10px">기준값: 고른 기간(6개월전·3개월전·1개월전기준 = 오늘에서 그만큼 전 날부터 오늘까지, 일주일전기준 = 오늘에서 7일 전 날부터 오늘까지) 정규장 일봉 중 가장 낮은 저가(장중 최저가) · 최저가 대비: (현재가 ÷ 최저가 − 1) — 0%에 가까울수록 최저가 근처이고, 마이너스면 3개월 최저가를 새로 깬 것 · 그래프: 고른 기간의 종가(오늘은 현재가) · 파란 점선 = 3개월 최저가, 파란 점 = 최저가 날, 검은 점 = 지금 · 현재가는 관심종목 시세(장중 실시간), 없으면 마지막 정규장 종가 · 장중 1분마다 다시 계산</p>
   </div></div>
 </section>
 
 <section data-view="hirank" class="content" style="padding:0" hidden>
-  <div class="card"><div class="ch"><h2>최고가 근접순위</h2><span class="sub">오늘 현재가 기준 고른 기간(6개월·3개월·1개월·5일) 안의 가장 높은 가격(최고가)에 현재가가 가까운 순서</span><button class="btn sm" id="hrGo" type="button">새로 고침</button></div><div class="cb">
+  <div class="card"><div class="ch"><h2>최고가 근접순위</h2><span class="sub">오늘 현재가 기준 고른 기간(6개월·3개월·1개월·일주일) 안의 가장 높은 가격(최고가)에 현재가가 가까운 순서</span><button class="btn sm" id="hrGo" type="button">새로 고침</button></div><div class="cb">
     <div class="tabar" style="margin:0 0 8px"><div class="perbar" id="hrUni" role="group" aria-label="종목군" style="margin:0;border:2px solid var(--teal);border-radius:10px;padding:2px"><button data-uni="all" type="button">전체종목</button><button data-uni="watch" type="button">관심종목</button></div>
-    <div class="perbar" id="hrPer" role="group" aria-label="최고가 기간" style="margin:0"><button data-np="m6" type="button">6개월전기준</button><button data-np="m3" type="button">3개월전기준</button><button data-np="m1" type="button">1개월전기준</button><button data-np="d5" type="button">5일전기준</button></div></div>
+    <div class="perbar" id="hrPer" role="group" aria-label="최고가 기간" style="margin:0"><button data-np="m6" type="button">6개월전기준</button><button data-np="m3" type="button">3개월전기준</button><button data-np="m1" type="button">1개월전기준</button><button data-np="d5" type="button">일주일전기준</button></div>
+    <div class="perbar" id="hrOrd" role="group" aria-label="순서" style="margin:0"><button data-ord="asc" type="button">일등부터</button><button data-ord="desc" type="button">꼴등부터</button></div></div>
     <p class="sub" id="hrStat" style="margin:0"></p>
     <div id="hrBody" style="margin-top:10px"></div>
-    <p class="sub" style="margin-top:10px">기준값: 고른 기간(6개월전·3개월전·1개월전기준 = 오늘에서 그만큼 전 날부터 오늘까지, 5일전기준 = 최근 5거래일) 정규장 일봉 중 가장 높은 고가(장중 최고가) · 최고가 대비: (현재가 ÷ 최고가 − 1) — 0%에 가까울수록 최고가 근처이고, 플러스면 그 기간 최고가를 새로 넘어선 것(신고가) · 그래프: 고른 기간의 종가(오늘은 현재가) · 빨간 점선 = 3개월 최고가, 빨간 점 = 최고가 날, 검은 점 = 지금 · 전체종목은 거래대금 상위 200종목(거래량 하위 30% 제외) · 장중 1분마다 다시 계산</p>
+    <p class="sub" style="margin-top:10px">기준값: 고른 기간(6개월전·3개월전·1개월전기준 = 오늘에서 그만큼 전 날부터 오늘까지, 일주일전기준 = 오늘에서 7일 전 날부터 오늘까지) 정규장 일봉 중 가장 높은 고가(장중 최고가) · 최고가 대비: (현재가 ÷ 최고가 − 1) — 0%에 가까울수록 최고가 근처이고, 플러스면 그 기간 최고가를 새로 넘어선 것(신고가) · 그래프: 고른 기간의 종가(오늘은 현재가) · 빨간 점선 = 3개월 최고가, 빨간 점 = 최고가 날, 검은 점 = 지금 · 전체종목은 거래대금 상위 200종목(거래량 하위 30% 제외) · 장중 1분마다 다시 계산</p>
   </div></div>
 </section>
 
 <section data-view="pullback" class="content" style="padding:0" hidden>
-  <div class="card"><div class="ch"><h2>조정받은종목순위</h2><span class="sub" id="pbSub">고른 기간(6개월·3개월·1개월·5일) 안의 최고가 대비 많이 내린 순서 · 오늘 기준 지난 5일 종가·하락률과 5일 그래프</span><button class="btn sm" id="pbGo" type="button">새로 고침</button></div><div class="cb">
+  <div class="card"><div class="ch"><h2>조정받은종목순위</h2><span class="sub" id="pbSub">고른 기간(6개월·3개월·1개월·일주일) 안의 최고가 대비 많이 내린 순서 · 오늘 기준 지난 5일 종가·하락률과 5일 그래프</span><button class="btn sm" id="pbGo" type="button">새로 고침</button></div><div class="cb">
     <div class="tabar" style="margin-top:0">
       <div class="perbar" id="pbUni" role="group" aria-label="종목군" style="margin:0;border:2px solid var(--teal);border-radius:10px;padding:2px"><button data-uni="all" type="button">전체종목</button><button data-uni="watch" type="button">관심종목</button></div>
-      <div class="perbar" id="pbBase" role="group" aria-label="하락 기준" style="margin:0"><button data-pbb="m6" type="button">6개월전기준</button><button data-pbb="m3" type="button">3개월전기준</button><button data-pbb="m1" type="button">1개월전기준</button><button data-pbb="d5" type="button">5일전기준</button></div>
+      <div class="perbar" id="pbBase" role="group" aria-label="하락 기준" style="margin:0"><button data-pbb="m6" type="button">6개월전기준</button><button data-pbb="m3" type="button">3개월전기준</button><button data-pbb="m1" type="button">1개월전기준</button><button data-pbb="d5" type="button">일주일전기준</button></div>
       <div class="perbar" id="pbMkt" role="group" aria-label="시장" style="margin:0"><button data-pm="all">전체</button><button data-pm="KOSPI">코스피</button><button data-pm="KOSDAQ">코스닥</button></div>
       <span class="sub" id="pbStat"></span>
     </div>
     <div id="pbBody" style="margin-top:10px"></div>
-    <p class="sub" style="margin-top:10px">6개월전·3개월전·1개월전기준: 오늘에서 6·3·1개월 전 날부터 오늘까지 정규장 종가 중 가장 높았던 날(그 기간 최고가)의 종가 대비 오늘 종가가 내린 정도로 순위 · 5일전기준: 5거래일 전 종가부터 오늘까지 종가 중 최고가 대비 · 장중에는 오늘 종가 자리에 지금 가격을 넣어 2분마다 다시 계산 · 그래프: 5거래일 전 종가(점선)부터 오늘까지 종가 흐름(빨강 오름·파랑 내림) · 전체종목은 거래량 하위 30% 제외, 내린 정도 상위 50종목</p>
+    <p class="sub" style="margin-top:10px">6개월전·3개월전·1개월전기준: 오늘에서 6·3·1개월 전 날부터 오늘까지 정규장 종가 중 가장 높았던 날(그 기간 최고가)의 종가 대비 오늘 종가가 내린 정도로 순위 · 일주일전기준: 오늘에서 7일 전 날부터 오늘까지 종가 중 최고가 대비 · 장중에는 오늘 종가 자리에 지금 가격을 넣어 2분마다 다시 계산 · 그래프: 5거래일 전 종가(점선)부터 오늘까지 종가 흐름(빨강 오름·파랑 내림) · 전체종목은 거래량 하위 30% 제외, 내린 정도 상위 50종목</p>
   </div></div>
 </section>
 
@@ -5959,7 +5960,7 @@ function pbRender(){const B=document.getElementById("pbBody");if(!B)return;
   document.querySelectorAll("#pbMkt button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.pm===PB.mkt));
   document.querySelectorAll("#pbUni button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.uni===PB.uni));
   document.querySelectorAll("#pbBase button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.pbb===(["m6","m3","m1","d5"].includes(PB.base)?PB.base:"m3")));
-  const d=PB.d;if(!d)return;const bs=["m6","m3","m1","d5"].includes(PB.base)?PB.base:"m3",PL={m6:"6개월",m3:"3개월",m1:"1개월",d5:"5일"}[bs],BL=`${PL} 이내 최고가`;
+  const d=PB.d;if(!d)return;const bs=["m6","m3","m1","d5"].includes(PB.base)?PB.base:"m3",PL={m6:"6개월",m3:"3개월",m1:"1개월",d5:"일주일"}[bs],BL=`${PL} 이내 최고가`;
   const pkOf=r=>(r.peaks&&r.peaks[bs])||{peak:r.peak,peakDay:r.peakDay,peakDrop:r.peakDrop},K=r=>pkOf(r).peakDrop;
   const all=(d.rows||[]).filter(r=>K(r)<0).sort((a,b)=>K(a)-K(b)),R=PB.uni==="watch"?all:all.slice(0,50);
   document.getElementById("pbStat").textContent=`${new Date(PB.at).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} 기준 · ${PB.uni==="watch"?"관심종목":"전체종목(거래대금 상위)"} ${d.pool}종목 중 ${BL}보다 내린 ${all.length}종목${R.length<all.length?` (상위 ${R.length}종목 표시)`:""}`;
@@ -5984,11 +5985,11 @@ setInterval(()=>{if(view!=="pullback"||document.hidden)return;const k=zoned("Asi
 const NEAR={d:{},at:0,all:[],allAt:0,px:{},cp:{}};
 const nrPx=s=>{const w=wdata[s];return w&&!w.error&&w.price>0?w.price:NEAR.px[s]??NEAR.d[s]?.close??null;};
 function mkNear(o){  // o: {k:"lr"|"hr", hi:bool, view}
-  const X={uni:store.get(o.k+"Uni",o.hi?"all":"watch"),per:store.get(o.k+"Per","m3"),busy:false},$=id=>document.getElementById(o.k+id),W=o.hi?"최고가":"최저가";
-  const PL=()=>({m6:"6개월",m3:"3개월",m1:"1개월",d5:"5일"})[X.per]||"3개월";
+  const X={uni:store.get(o.k+"Uni",o.hi?"all":"watch"),per:store.get(o.k+"Per","m3"),ord:store.get(o.k+"Ord","asc"),busy:false},$=id=>document.getElementById(o.k+id),W=o.hi?"최고가":"최저가";
+  const PL=()=>({m6:"6개월",m3:"3개월",m1:"1개월",d5:"일주일"})[X.per]||"3개월";
   // 고른 기간 안의 일봉과 그 안의 최저가(또는 최고가)
   function win(r){const A=r.pts||[];if(!A.length)return null;let P;
-    if(X.per==="d5")P=A.slice(-5);else{const m=+X.per.slice(1),t=new Date(),d=new Date(t.getFullYear(),t.getMonth()-m,1),last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(t.getDate(),last));
+    {let d;const t=new Date();if(X.per==="d5")d=new Date(t.getFullYear(),t.getMonth(),t.getDate()-7);else{const m=+X.per.slice(1);d=new Date(t.getFullYear(),t.getMonth()-m,1);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(t.getDate(),last));}
       const cut=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;P=A.filter(p=>p[0]>=cut);}
     if(!P.length)P=A.slice(-1);let j=0;for(let i=1;i<P.length;i++)if(o.hi?P[i][3]>P[j][3]:P[i][2]<P[j][2])j=i;
     return {P,ref:o.hi?P[j][3]:P[j][2],day:P[j][0]};}
@@ -6015,13 +6016,14 @@ function mkNear(o){  // o: {k:"lr"|"hr", hi:bool, view}
   function render(){const B=$("Body");if(!B)return;
     document.querySelectorAll(`#${o.k}Uni button`).forEach(b=>b.setAttribute("aria-pressed",b.dataset.uni===X.uni));
     document.querySelectorAll(`#${o.k}Per button`).forEach(b=>b.setAttribute("aria-pressed",b.dataset.np===X.per));
+    document.querySelectorAll(`#${o.k}Ord button`).forEach(b=>b.setAttribute("aria-pressed",b.dataset.ord===X.ord));
     const U=syms(),R=U.filter(s=>NEAR.d[s]&&(!o.hi||NEAR.d[s].high!=null)).map(s=>{const r=NEAR.d[s],px=nrPx(s),w=win(r);if(!w)return {gap:null};const ref=w.ref;
         return {s,r,px,ref,day:w.day,gap:px?(px/ref-1)*100:null,chg:wdata[s]&&wdata[s].chg!=null?wdata[s].chg*100:NEAR.cp[s]??null,brk:px&&(o.hi?px>ref:px<ref)};})
       .filter(x=>x.gap!=null).sort((a,b)=>o.hi?b.gap-a.gap:a.gap-b.gap);
     const miss=U.filter(s=>!NEAR.d[s]).length,at=X.uni==="all"?NEAR.allAt:NEAR.at;
     $("Stat").textContent=at?`${new Date(at).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} 기준 · ${X.uni==="all"?"전체종목(거래대금 상위)":"관심종목"} ${R.length}종목 · ${PL()} 안 ${W} 기준${miss?` (자료 없는 ${miss}종목 제외)`:""}`:"";
     if(!R.length){if(!X.busy)B.innerHTML=`<div class="empty">${X.uni==="all"?`${W} 자료를 아직 받지 못했습니다.`:`국내 관심종목이 없거나 ${W} 자료를 아직 받지 못했습니다.`}</div>`;return;}
-    B.innerHTML=`<div class="tw"><table class="nrtab"><thead><tr><th>순위</th><th class="l">종목</th>${o.hi?"":`<th>${W} 대비</th><th class="l">${W} ↔ ${PL()} 위치</th>`}<th class="l">${PL()} 그래프</th><th>${PL()} ${W}<br><span class="th2">날짜</span></th><th>현재가</th>${o.hi?`<th>${W} 대비</th><th class="l">${W} ↔ ${PL()} 위치</th>`:""}</tr></thead><tbody>${R.map((x,k)=>{const {s,r,px,gap}=x,ag=Math.abs(gap);
+    B.innerHTML=`<div class="tw"><table class="nrtab"><thead><tr><th>순위</th><th class="l">종목</th>${o.hi?"":`<th>${W} 대비</th><th class="l">${W} ↔ ${PL()} 위치</th>`}<th class="l">${PL()} 그래프</th><th>${PL()} ${W}<br><span class="th2">날짜</span></th><th>현재가</th>${o.hi?`<th>${W} 대비</th><th class="l">${W} ↔ ${PL()} 위치</th>`:""}</tr></thead><tbody>${(document.getElementById(o.k+"Ord")&&X.ord==="desc"?R.map((x,k)=>[x,k]).reverse():R.map((x,k)=>[x,k])).map(([x,k])=>{const {s,r,px,gap}=x,ag=Math.abs(gap);
         const pos=o.hi?Math.max(0,Math.min(100,100-Math.min(ag,30)/30*100)):Math.max(0,Math.min(100,gap/Math.max(gap,30)*100));
         const near=o.hi?(x.brk?'<span class="tabadge buy">신고가</span>':ag<3?'<span class="tabadge buy">최고가 근처</span>':""):(x.brk?'<span class="tabadge sell">최저가 깸</span>':gap<3?'<span class="tabadge sell">최저가 근처</span>':"");
         const gapTd=`<td class="num"><b class="${o.hi?(ag<3?"up":""):(gap<3?"down":"")}" style="font-size:15px">${gap>=0?"+":""}${gap.toFixed(2)}%</b>${near?`<div>${near}</div>`:""}</td>`;
@@ -6033,6 +6035,7 @@ function mkNear(o){  // o: {k:"lr"|"hr", hi:bool, view}
           <td class="num"><b>${fmtP(x.ref,s)}</b><div class="cd">${fd(x.day)}</div></td>
           <td class="num"><b>${fmtP(px,s)}</b>${x.chg!=null?`<div class="${cls(x.chg)}" style="font-size:12px">오늘 ${x.chg>0?"+":""}${(+x.chg).toFixed(2)}%</div>`:""}</td>
           ${o.hi?gapTd+barTd:""}</tr>`;}).join("")}</tbody></table></div>`;}
+  document.getElementById(o.k+"Ord")?.addEventListener("click",e=>{const b=e.target.closest("[data-ord]");if(!b)return;X.ord=b.dataset.ord;store.set(o.k+"Ord",X.ord);render();});
   document.getElementById(o.k+"Per").addEventListener("click",e=>{const b=e.target.closest("[data-np]");if(!b)return;X.per=b.dataset.np;store.set(o.k+"Per",X.per);render();});
   $("Go").addEventListener("click",()=>load(true));
   document.getElementById(o.k+"Uni").addEventListener("click",e=>{const b=e.target.closest("[data-uni]");if(!b||b.dataset.uni===X.uni)return;X.uni=b.dataset.uni;store.set(o.k+"Uni",X.uni);$("Body").innerHTML="";render();load();});
