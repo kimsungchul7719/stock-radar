@@ -357,11 +357,11 @@ def _kr_excl():
 EXCL_PATHS = {"/api/kr/finder", "/api/kr/chg100", "/api/kr/foreign-rank", "/api/kr/frgn-top", "/api/kr/nxtclose",
               "/api/kr/nxtrank", "/api/kr/sor", "/api/kr/spikes", "/api/kr/sobujang", "/api/kr/sector",
               "/api/kr/industry-volume", "/api/kr/trade-top", "/api/kr/volume-top", "/api/kr/chg-top",
-              "/api/kr/candle-pool", "/api/kr/candle50"}
+              "/api/kr/candle-pool", "/api/kr/candle50", "/api/kr/pullback"}
 
 
 DAY_PATHS = {"/api/kr/trade-top", "/api/kr/volume-top", "/api/kr/chg-top", "/api/kr/watch-rank",
-             "/api/kr/candle-pool", "/api/kr/candle50"}
+             "/api/kr/candle-pool", "/api/kr/candle50", "/api/kr/pullback"}
 
 
 def _drop_excl(obj, ex):
@@ -966,6 +966,149 @@ def kr_finder_pool(market="all", n=200):
     ind = kr_ind_map()
     rows = [{**r, "ind": ind.get(r["code"])} for r in sorted(pool, key=lambda r: r["tradeValue"], reverse=True)[:n]]
     return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"]}
+
+
+def _low3m_safe(sym):
+    try:
+        return _low3m(sym)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _pb_peak(bars):
+    """3개월 안에서 종가가 가장 높았던 날과 그 종가 대비 지금 하락률"""
+    i = max(range(len(bars)), key=lambda k: bars[k][1])
+    return {"peak": bars[i][1], "peakDay": bars[i][0], "peakDrop": round((bars[-1][1] / bars[i][1] - 1) * 100, 2),
+            "since": bars[0][0]}
+
+
+def _closes6m(sym):
+    """최근 6개월 정규장 일봉 종가 [(YYYYMMDD, 종가)] — 야후 KRX 일봉"""
+    try:
+        raw = get_yahoo("/v8/finance/chart/" + urllib.parse.quote(sym) + "?range=6mo&interval=1d")["chart"]["result"][0]
+    except Exception:  # noqa: BLE001
+        return None
+    return [(dt.datetime.fromtimestamp(t, KST).strftime("%Y%m%d"), c)
+            for t, c in zip(raw.get("timestamp") or [], raw["indicators"]["quote"][0].get("close") or []) if c] or None
+
+
+def _months_ago(day, m):
+    """YYYYMMDD 에서 m개월 전 같은 날 (말일 넘치면 그 달 말일)"""
+    y, mo, d = int(day[:4]), int(day[4:6]) - m, int(day[6:])
+    while mo < 1:
+        y, mo = y - 1, mo + 12
+    import calendar
+    return f"{y:04d}{mo:02d}{min(d, calendar.monthrange(y, mo)[1]):02d}"
+
+
+def _ago(bars, day):
+    """day 또는 그 직전 거래일 종가와 그 대비 지금 등락률"""
+    prev = [b for b in bars if b[0] <= day]
+    if not prev:
+        return None
+    a, c = prev[-1]
+    return {"day": a, "close": c, "pct": round((bars[-1][1] / c - 1) * 100, 2)}
+
+
+def _pb_one(r, today, live):
+    """한 종목의 최근 3개월 정규장 종가 — 지난 최고가(3개월 종가 최고) 기준·5일 전 종가 기준 하락률. 장중엔 오늘 값을 지금 가격으로"""
+    bars = list(cached(("d6m", r["symbol"]), 600, lambda: _closes6m(r["symbol"])) or []) or list(krx_daily(r["symbol"]) or [])
+    if not bars:
+        return None
+    if live and r.get("basis") == "krx" and r.get("price"):
+        if bars[-1][0] == today:
+            bars[-1] = (today, r["price"])
+        elif bars[-1][0] < today:
+            bars.append((today, r["price"]))
+    if len(bars) < 6:
+        return None
+    w = bars[-6:]
+    days = [{"day": a, "close": c, "chg": round((c / w[i][1] - 1) * 100, 2)} for i, (a, c) in enumerate(w[1:])]
+    hi_i = max(range(6), key=lambda i: w[i][1])
+    last = w[-1][1]
+    drop = (last / w[hi_i][1] - 1) * 100
+    return {"code": r["code"], "name": r["name"], "market": r["market"], "symbol": r["symbol"],
+            "price": last, "base": w[0][1], "baseDay": w[0][0], "days": days,
+            "high": w[hi_i][1], "highDay": w[hi_i][0], "drop": round(drop, 2),
+            "cum5": round((last / w[0][1] - 1) * 100, 2),
+            "downDays": sum(1 for d in days if d["chg"] < 0),
+            **_pb_peak([b for b in bars if b[0] >= _months_ago(today, 3)] or bars),
+            "ago": {k: _ago(bars, _months_ago(today, m)) for k, m in (("m1", 1), ("m3", 3), ("m6", 6))},
+            "peaks": {**{k: _pb_peak([b for b in bars if b[0] >= _months_ago(today, m)] or bars)
+                         for k, m in (("m1", 1), ("m3", 3), ("m6", 6))}, "d5": _pb_peak(bars[-6:])},
+            "tradeValue": r["tradeValue"], "mcap": r.get("mcap")}
+
+
+def _pool_of(syms, market="all"):
+    """관심종목 등 고른 종목의 오늘 시세 행 (거래량 거르기 없음)"""
+    d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    if not d:
+        return {"error": "종목을 불러오지 못했습니다"}
+    want = {x.split(".")[0] for x in syms}
+    return {"rows": [r for r in d["rows"] if r["code"] in want
+                     and (market not in ("KOSPI", "KOSDAQ") or r["market"] == market)]}
+
+
+def kr_pullback(market="all", n=50, syms=None):
+    """조정받은종목순위: 거래대금 상위 200종목(또는 고른 종목) 중 최근 5거래일 종가 고점 대비 많이 내린 순"""
+    def load():
+        pool = _pool_of(syms, market) if syms else kr_finder_pool(market, 200)
+        if pool.get("error"):
+            return pool
+        now = dt.datetime.now(KST)
+        today, live = now.strftime("%Y%m%d"), now.weekday() < 5 and now.hour * 60 + now.minute >= 540
+        with ThreadPoolExecutor(max_workers=16) as ex:
+            got = list(ex.map(lambda r: _pb_one(r, today, live), pool["rows"]))
+        rows = sorted([g for g in got if g], key=lambda g: g["peakDrop"])
+        return {"rows": rows, "pool": len(pool["rows"]), "fetchedAt": int(time.time())}
+    if syms:
+        n = 300
+    return cached(("kr_pullback", market, tuple(sorted(syms or []))), 90, load) or {"error": "자료를 불러오지 못했습니다"}
+
+
+def _low3m(sym):
+    """최근 6개월 정규장 일봉(그래프·기간별 최저가용)과 3개월 안의 가장 낮은 저가·가장 높은 고가 — 야후 KRX 일봉"""
+    raw = get_yahoo("/v8/finance/chart/" + urllib.parse.quote(sym) + "?range=6mo&interval=1d")["chart"]["result"][0]
+    q = raw["indicators"]["quote"][0]
+    bars = [(dt.datetime.fromtimestamp(t, KST).strftime("%Y%m%d"), lo, c, hi)
+            for t, lo, c, hi in zip(raw.get("timestamp") or [], q.get("low") or [], q.get("close") or [], q.get("high") or [])
+            if lo and c and hi]
+    if not bars:
+        return None
+    cut = _months_ago(dt.datetime.now(KST).strftime("%Y%m%d"), 3)
+    b3 = [b for b in bars if b[0] >= cut] or bars
+    day, low, _, _ = min(b3, key=lambda b: b[1])
+    hday, _, _, high = max(b3, key=lambda b: b[3])
+    return {"symbol": sym, "low": low, "lowDay": day, "high": high, "highDay": hday,
+            "close": bars[-1][2], "closeDay": bars[-1][0],
+            "from": b3[0][0], "lowClose": min(b[2] for b in b3),
+            "pts": [[b[0], round(b[2], 2), round(b[1], 2), round(b[3], 2)] for b in bars]}  # [날짜, 종가, 저가, 고가] 6개월
+
+
+def kr_low3m_all(market="all"):
+    """최저가근접순위 '전체종목': 거래대금 상위 200종목의 3개월 최저가 + 지금 가격"""
+    pool = kr_finder_pool(market, 200)
+    if pool.get("error"):
+        return pool
+    rows = {r["symbol"]: r for r in pool["rows"]}
+    got = kr_low3m(list(rows))["rows"]
+    for g in got:
+        r = rows[g["symbol"]]
+        g.update(name=r["name"], market=r["market"], price=r["price"], chgPct=r["chgPct"])
+    return {"rows": got, "pool": len(rows), "fetchedAt": int(time.time())}
+
+
+def kr_low3m(syms):
+    def one(sym):
+        def load():
+            try:
+                return _low3m(sym)
+            except Exception:  # noqa: BLE001
+                return None
+        return cached(("low3m", sym), 600, load)
+    with ThreadPoolExecutor(max_workers=12) as ex:
+        got = list(ex.map(one, syms))
+    return {"rows": [g for g in got if g], "fetchedAt": int(time.time())}
 
 
 def kr_watch_rank(codes, market="all"):
@@ -3275,6 +3418,14 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"rows": m, "fetchedAt": int(time.time()), "open": _krx_open_now()})
             if u.path == "/api/kr/jump":  # 상승률 변동폭순위50
                 return self._json(kr_jump())
+            if u.path == "/api/kr/low3m":  # 최저가근접순위: 관심종목의 3개월 최저가
+                syms = [x for x in qs.get("syms", [""])[0].split(",") if re.match(r"^[0-9A-Z]{6}\.(KS|KQ)$", x)][:300]
+                if qs.get("all", [""])[0] == "1":
+                    return self._json(kr_low3m_all(qs.get("market", ["all"])[0]))
+                return self._json(kr_low3m(syms))
+            if u.path == "/api/kr/pullback":  # 조정받은종목순위 (최근 5거래일 고점 대비 하락)
+                syms = [x for x in qs.get("syms", [""])[0].split(",") if re.match(r"^[0-9A-Z]{6}\.(KS|KQ)$", x)][:300]
+                return self._json(kr_pullback(qs.get("market", ["all"])[0], syms=syms or None))
             if u.path == "/api/kr/leaders":  # 최근 5거래일 시장 주도주 (거래대금 상위30 중 +2% 출현 횟수)
                 return self._json(kr_leaders())
             if u.path == "/api/kr/candle50":  # 정규장 캔들순위50
