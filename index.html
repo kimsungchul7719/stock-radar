@@ -636,8 +636,9 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
   .top .tbtn#interval,.top #refreshBtn,.top #phoneBtn{display:none}
   .shell{min-height:0}
 }
-.qfab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:55;border:0;background:var(--teal);color:#fff;font-weight:700;font-size:14px;border-radius:99px;padding:13px 20px;box-shadow:0 8px 24px rgba(23,138,119,.35)}
+.qfab{position:fixed;left:calc(50% + 105px);transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:55;border:0;background:var(--teal);color:#fff;font-weight:700;font-size:14px;border-radius:99px;padding:13px 20px;box-shadow:0 8px 24px rgba(23,138,119,.35)}
 .qfab:hover{background:var(--teal-2)}
+@media (max-width:900px){.qfab{left:50%}}
 .qfab[aria-expanded="true"] span{display:none}
 .qpanel{position:fixed;right:20px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:56;width:min(420px,calc(100vw - 32px));height:min(600px,calc(100vh - 140px));background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 48px rgba(20,30,45,.22);display:flex;flex-direction:column;overflow:hidden}
 .qpanel .qhead{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
@@ -648,7 +649,7 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
 .qpanel .chips{padding:0 12px;margin:0 0 8px}
 .qform{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--line)}
 .qform input{flex:1;min-width:0;border:1px solid var(--line);background:var(--sunk);border-radius:9px;padding:9px 12px}
-@media (max-width:520px){.qfab{right:16px}.qpanel{right:16px;left:16px;width:auto}}
+@media (max-width:520px){.qfab{left:50%}.qpanel{right:16px;left:16px;width:auto}}
 .perbar{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
 .perbar button{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:5px 11px;font-size:12.5px;color:var(--ink-2)}
 .perbar button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
@@ -956,7 +957,7 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
     <div class="perbar" id="lrPer" role="group" aria-label="최저가 기간" style="margin:0"><button data-np="m6" type="button">6개월전기준</button><button data-np="m3" type="button">3개월전기준</button><button data-np="m1" type="button">1개월전기준</button><button data-np="d5" type="button">일주일전기준</button></div></div>
     <p class="sub" id="lrStat" style="margin:0"></p>
     <div id="lrBody" style="margin-top:10px"></div>
-    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sm" type="button" data-totop="lr" style="background:var(--teal);border-color:var(--teal);color:#fff">⬆ 맨위로 가기</button></div>
+    <div style="display:flex;justify-content:center;margin-top:12px"><button class="btn sm" type="button" data-totop="lr" style="background:var(--teal);border-color:var(--teal);color:#fff">⬆ 맨위로 가기</button></div>
     <p class="sub" style="margin-top:10px">기준값: 고른 기간(6개월전·3개월전·1개월전기준 = 오늘에서 그만큼 전 날부터 오늘까지, 일주일전기준 = 오늘에서 7일 전 날부터 오늘까지) 정규장 일봉 중 가장 낮은 저가(장중 최저가) · 최저가 대비: (현재가 ÷ 최저가 − 1) — 0%에 가까울수록 최저가 근처이고, 마이너스면 3개월 최저가를 새로 깬 것 · 그래프: 고른 기간의 종가(오늘은 현재가) · 파란 점선 = 3개월 최저가, 파란 점 = 최저가 날, 검은 점 = 지금 · 현재가는 관심종목 시세(장중 실시간), 없으면 마지막 정규장 종가 · 장중 1분마다 다시 계산</p>
   </div></div>
 </section>
@@ -968,7 +969,7 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
     <div class="perbar" id="hrOrd" role="group" aria-label="순서" style="margin:0"><button data-ord="asc" type="button">일등부터</button><button data-ord="desc" type="button">꼴등부터</button></div></div>
     <p class="sub" id="hrStat" style="margin:0"></p>
     <div id="hrBody" style="margin-top:10px"></div>
-    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sm" type="button" data-totop="hr" style="background:var(--teal);border-color:var(--teal);color:#fff">⬆ 맨위로 가기</button></div>
+    <div style="display:flex;justify-content:center;margin-top:12px"><button class="btn sm" type="button" data-totop="hr" style="background:var(--teal);border-color:var(--teal);color:#fff">⬆ 맨위로 가기</button></div>
     <p class="sub" style="margin-top:10px">기준값: 고른 기간(6개월전·3개월전·1개월전기준 = 오늘에서 그만큼 전 날부터 오늘까지, 일주일전기준 = 오늘에서 7일 전 날부터 오늘까지) 정규장 일봉 중 가장 높은 고가(장중 최고가) · 최고가 대비: (현재가 ÷ 최고가 − 1) — 0%에 가까울수록 최고가 근처이고, 플러스면 그 기간 최고가를 새로 넘어선 것(신고가) · 그래프: 고른 기간의 종가(오늘은 현재가) · 빨간 점선 = 3개월 최고가, 빨간 점 = 최고가 날, 검은 점 = 지금 · 전체종목은 거래대금 상위 200종목(거래량 하위 30% 제외) · 장중 1분마다 다시 계산</p>
   </div></div>
 </section>
@@ -983,7 +984,7 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
       <span class="sub" id="pbStat"></span>
     </div>
     <div id="pbBody" style="margin-top:10px"></div>
-    <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn sm" type="button" data-totop="pb" style="background:var(--teal);border-color:var(--teal);color:#fff">⬆ 맨위로 가기</button></div>
+    <div style="display:flex;justify-content:center;margin-top:12px"><button class="btn sm" type="button" data-totop="pb" style="background:var(--teal);border-color:var(--teal);color:#fff">⬆ 맨위로 가기</button></div>
     <p class="sub" style="margin-top:10px">6개월전·3개월전·1개월전기준: 오늘에서 6·3·1개월 전 날부터 오늘까지 정규장 종가 중 가장 높았던 날(그 기간 최고가)의 종가 대비 오늘 종가가 내린 정도로 순위 · 일주일전기준: 오늘에서 7일 전 날부터 오늘까지 종가 중 최고가 대비 · 장중에는 오늘 종가 자리에 지금 가격을 넣어 2분마다 다시 계산 · 그래프: 5거래일 전 종가(점선)부터 오늘까지 종가 흐름(빨강 오름·파랑 내림) · 전체종목은 거래량 하위 30% 제외, 내린 정도 상위 50종목</p>
   </div></div>
 </section>
@@ -4662,7 +4663,7 @@ function closeQ(){qp.hidden=true;qfab.setAttribute("aria-expanded","false");qfab
     document.addEventListener("click",e=>{if(!bar.contains(e.target))box.hidden=true;});
     bar.querySelector(".rkup").onclick=()=>{sec.querySelectorAll("*").forEach(el=>{if(el.scrollTop>0)el.scrollTo({top:0,behavior:"smooth"});});toTop();};}
 })();
-// 오른쪽 아래 버튼 = 맨위로 가기 (모든 화면 공통)
+// 가운데 아래 버튼 = 맨위로 가기 (모든 화면 공통)
 qfab.onclick=()=>{const ct=document.getElementById("content");window.scrollTo({top:0,behavior:"smooth"});ct?.scrollTo?.({top:0,behavior:"smooth"});};
 document.getElementById("qClose").onclick=closeQ;
 document.getElementById("qWide").onclick=()=>{const box=document.getElementById("chatMsgs");for(const el of [...document.getElementById("qMsgs").children])box.appendChild(el);closeQ();setView("chat");document.getElementById("chatCard").scrollIntoView({block:"start"});box.scrollTop=box.scrollHeight;};
