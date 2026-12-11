@@ -2311,6 +2311,7 @@ def _news_items(raw):
             out.append({
                 "kind": "news", "title": title, "body": body[:160], "source": it.get("officeName") or "",
                 "date": f"{dt[:4]}-{dt[4:6]}-{dt[6:8]}" if len(dt) >= 8 else "",
+                "ts": dt[:12],
                 "url": it.get("mobileNewsUrl") or "", "tone": _tone(title, body),
             })
     return out
@@ -2333,6 +2334,7 @@ def _stock_news(symbol):
                 items.append({
                     "kind": "disclosure", "title": title, "body": "", "source": "공시",
                     "date": str(d.get("datetime") or "")[:10],
+                    "ts": re.sub(r"\D", "", str(d.get("datetime") or ""))[:12],
                     "url": f"https://m.stock.naver.com/domestic/stock/{code}/disclosure/{d.get('disclosureId')}",
                     "tone": _tone(title),
                 })
@@ -2351,6 +2353,44 @@ def _stock_news(symbol):
 
 def stock_news(symbol):
     return cached(("news", symbol), 180, lambda: _stock_news(symbol))  # 긴급 알림용으로 3분
+
+
+def tm_news(symbol):
+    """내일투자종목용: 최근 3일 뉴스·공시의 호재/악재 개수와 대표 제목"""
+    def run():
+        try:
+            items = _stock_news(symbol)["items"]
+        except Exception:  # noqa: BLE001
+            return None
+        cut = (dt.datetime.now(KST) - dt.timedelta(days=3)).strftime("%Y-%m-%d")
+        # 종목 뉴스 목록에 섞여 오는 시장 전체 기사는 빼고, 제목에 종목 이름이 들어간 뉴스와 공시만 셈
+        try:
+            nm = re.sub(r"\s|\(주\)|우$", "", _integ(symbol[:6]).get("stockName") or "") if symbol.endswith((".KS", ".KQ")) else ""
+        except Exception:  # noqa: BLE001
+            nm = ""
+        own = lambda x: x["kind"] == "disclosure" or not nm or nm in re.sub(r"\s", "", x["title"])  # noqa: E731
+        rec = [x for x in items if x.get("date", "") >= cut and own(x)]
+        # 전날 정규장 마감(평일 15:30) 뒤에 나온 공시·뉴스 = 밤사이·새벽 소식
+        c = dt.datetime.now(KST).replace(hour=15, minute=30, second=0, microsecond=0)
+        if c > dt.datetime.now(KST):
+            c -= dt.timedelta(days=1)
+        while c.weekday() >= 5:
+            c -= dt.timedelta(days=1)
+        oc = c.strftime("%Y%m%d%H%M")
+        ov = [x for x in rec if x.get("ts", "") >= oc]
+        good = [x for x in rec if x["tone"] == "good"]
+        bad = [x for x in rec if x["tone"] == "bad"]
+        pick = lambda L: sorted(L, key=lambda x: (x["kind"] == "disclosure", x["date"]), reverse=True)[:2]  # noqa: E731
+        return {"n": len(rec), "g": len(good), "b": len(bad),
+                "gd": sum(x["kind"] == "disclosure" for x in good), "bd": sum(x["kind"] == "disclosure" for x in bad),
+                "good": [{"t": x["title"][:60], "k": x["kind"], "d": x["date"]} for x in pick(good)],
+                "bad": [{"t": x["title"][:60], "k": x["kind"], "d": x["date"]} for x in pick(bad)],
+                "ov": [{"t": x["title"][:60], "k": x["kind"], "tone": x["tone"], "ts": x.get("ts", "")} for x in
+                       sorted(ov, key=lambda x: (x["tone"] != "neutral", x["kind"] == "disclosure", x.get("ts", "")), reverse=True)[:4]],
+                "og": sum(x["tone"] == "good" for x in ov), "ob": sum(x["tone"] == "bad" for x in ov),
+                "ogd": sum(x["tone"] == "good" and x["kind"] == "disclosure" for x in ov),
+                "obd": sum(x["tone"] == "bad" and x["kind"] == "disclosure" for x in ov)}
+    return cached(("tmnews", symbol), 600, run)
 
 
 # ───────── 등락률 순위: 오늘 오른 이유 (최근 뉴스·공시에서 근거를 골라 요약) ─────────
@@ -2661,6 +2701,9 @@ US_NIGHT = {
               ("CL=F", "WTI 유가"), ("GC=F", "금"), ("BTC-USD", "비트코인")],
     # 보유종목 매도 알림용 선행지표 (교육자료: 나스닥 선물·유럽 증시)
     "lead": [("NQ=F", "나스닥 선물"), ("ES=F", "S&P500 선물"), ("^GDAXI", "독일 DAX"), ("^FTSE", "영국 FTSE")],
+    # 내일투자종목 아침 판단용: 아시아·유럽 지수
+    "world": [("^N225", "일본 니케이"), ("^HSI", "홍콩 항셍"), ("000001.SS", "중국 상해"), ("^TWII", "대만 가권"),
+              ("^STOXX50E", "유로스톡스50")],
     # 쉽게 보는 시장: 미국 테마 섹터 (대표 ETF·종목 평균 등락)
     "theme": [("XLU", "유틸리티 ETF"), ("GRID", "스마트그리드 ETF"), ("GEV", "GE버노바"), ("VRT", "버티브"),
               ("AIQ", "AI ETF"), ("PLTR", "팔란티어"), ("ORCL", "오라클"),
@@ -2995,6 +3038,7 @@ def _market_news():
         big = NEWS_BIG.search(t)
         r["topic"] = f"{big[1]} {big[2][-2:]}" if big else None
         r["urgent"] = bool(big or NEWS_FLASH.search(t) or NEWS_STRONG.search(t))
+        r["tone"] = _tone(t)
         out.append(r)
     return {"rows": out[:60], "sources": len({r["src"] + r["kind"] for r in rows}), "fetchedAt": int(now)}
 
@@ -3427,6 +3471,9 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/api/fund":
                 syms = [s.strip() for s in (qs.get("symbols", [""])[0]).split(",") if SYMBOL_RE.match(s.strip())][:80]
                 return self._json({"rows": dict(zip(syms, _pool.map(fund, syms)))})
+            if u.path == "/api/kr/tmnews":
+                syms = [s.strip() for s in (qs.get("symbols", [""])[0]).split(",") if SYMBOL_RE.match(s.strip())][:80]
+                return self._json({"rows": dict(zip(syms, _pool.map(tm_news, syms)))})
             if u.path == "/api/fair":
                 syms = [s.strip() for s in (qs.get("symbols", [""])[0]).split(",") if SYMBOL_RE.match(s.strip())][:80]
                 return self._json({"rows": dict(zip(syms, _pool.map(fair, syms)))})
