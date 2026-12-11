@@ -295,6 +295,7 @@ tr.rkhit>td{background:#fef9c3 !important;transition:background .3s}tr.rkhit{out
 .spk .spkp{font-size:11px;font-weight:800;white-space:nowrap}
 .stwrap{display:flex;align-items:flex-start;gap:6px}.spk.sq{flex-direction:column;align-self:flex-start;gap:2px;margin:6px 0 0 0}.spk.sq .spkp{font-size:12.5px}
 /* 관심종목: 종목 정보 오른쪽에 오늘 가격 흐름 그래프 상자 (보유종목과 같은 모양) */
+.wbuys{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line,#e2e8f0);text-align:right;max-width:150px;margin-left:auto}.wbuys .cd{white-space:normal;line-height:1.35}.wbuys .tg{width:96px}.wbuys .wbl{font-size:11px;color:var(--ink-3,#94a3b8);margin-top:6px;font-weight:400}.wbuys .wbl:first-child{margin-top:0}.wbuys .tgrow{justify-content:flex-end}
 .wkwrap{display:flex;align-items:flex-start;gap:10px}.wkwrap .wkinfo{min-width:0}.wkwrap .spk.sq{margin:0;flex:none}
 .fairbox{display:flex;align-items:center;gap:8px;margin-top:6px;padding:4px 8px 4px 2px;border:1px solid var(--line,#e2e8f0);border-radius:10px;background:var(--sunk,#f8fafc);width:max-content;max-width:340px;white-space:normal}
 .fairbox svg{flex:none;display:block}.fairbox .ft{font-size:12px;line-height:1.45;color:var(--ink-2,#475569)}.fairbox .ft b{color:var(--ink,#0f172a)}
@@ -1297,7 +1298,7 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
   <div class="card"><div class="ch"><h2>관심종목</h2><span class="sub">국내·미국 함께 관리 · 자동 매수/매도 시점 도달 시 알림</span>
     <form class="search" id="addForm" autocomplete="off" style="flex:0 1 380px;position:relative"><input id="addInput" placeholder="🔍 종목찾기 (이름·코드·티커: 삼성, 005930, AAPL …)" aria-label="종목 찾아서 관심종목 추가" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="findList"><button class="btn sm" type="submit">추가</button><div class="findbox" id="findList" role="listbox" hidden></div></form><button class="btn ghost sm" id="watchReload">새로고침</button></div>
     <div class="jumpbar"><form class="search" id="jumpForm" autocomplete="off" role="search" style="position:relative;flex:1"><input id="jumpInput" placeholder="📍 종목이동 — 내 관심종목에서 종목 이름·코드나 섹터 이름을 치면 그 위치로 이동 (예: 하이닉스, 005930, 로봇, 양자암호)" aria-label="관심종목 위치로 이동" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="jumpList"><button class="btn ghost sm" type="submit">이동</button><div class="findbox" id="jumpList" role="listbox" hidden></div></form><span class="sub" id="jumpCount"></span></div>
-    <div class="cb tw" id="watchWrap"><table><thead><tr><th class="l">종목</th><th>현재가</th><th>등락</th><th>신호</th><th>내 목표 매수가</th><th>6개월 최저가</th><th>자동 1차 매수가</th><th>자동 1차 매도가</th><th>내 목표 매도가</th><th></th></tr></thead><tbody id="watchBody"></tbody></table></div>
+    <div class="cb tw" id="watchWrap"><table><thead><tr><th class="l">종목</th><th>현재가<br><span class="th2">내 목표 매수가<br>6개월 최저가<br>자동 1차 매수가</span></th><th>등락</th><th>신호</th><th>자동 1차 매도가</th><th>내 목표 매도가</th><th></th></tr></thead><tbody id="watchBody"></tbody></table></div>
     <div class="hbar" id="watchHbar" aria-label="관심종목 표 좌우 이동바"><span class="hbl">◀ 좌우로 밀어서 오른쪽 칸 보기 ▶</span><div class="hbs" id="watchHbs"><div id="watchHbi"></div></div></div>
   </div>
   <div class="card" id="grpCard"><div class="ch"><h2>주요 종목군 TOP 3</h2><span class="sub" id="grpSub">매수 신호 점수 · 시가총액 기준</span><button class="btn ghost sm" id="grpReload">새로 분석</button></div>
@@ -2775,26 +2776,30 @@ function fairHtml(s,px){if(!isKR(s))return "";const f=FAIR.d[s];
   const why=(f.methods||[]).map(m=>`<div>· ${esc(m.label)} ${fmtP(m.v,s)} — ${esc(m.note)}</div>`).join("");
   return `<div class="fairbox" title="${esc(tip)}">${svg}<div class="ft"><span class="fst" style="background:${col}">${st}</span> <b style="color:${col}">${g>=0?"+":""}${(g*100).toFixed(1)}%</b><br>적정주가 <b>${fmtP(f.fair,s)}</b><br>지금 ${fmtP(px,s)}<br>${f.eps>0||f.cnsEps>0?`<span title="PER = 지금 주가 ÷ 주당순이익(EPS) · 낮을수록 이익에 비해 싼 편">이익 대비 주가(PER) <b>${f.eps>0?(px/f.eps).toFixed(2)+"배":"적자"}</b>${f.cnsEps>0?` · 예상 ${(px/f.cnsEps).toFixed(2)}배`:""}</span><br>${f.peerPer?`<span class="cd" style="display:inline">같은 업종 PER 중앙값 ${f.peerPer.toFixed(2)}배</span><br>`:""}`:f.eps!=null?`<span>이익 대비 주가(PER) <b style="color:#b91c1c">적자</b></span><br>`:""}${f.bps>0?`<span title="지금 주가 ÷ 주당순자산(BPS ${fmtP(f.bps,s)}) · 1배보다 낮으면 회사 자산가치보다 싸게 거래되는 것">자산가치 대비 주가(PBR) <b>${(px/f.bps).toFixed(2)}배</b>${f.peerPbr?`<br><span class="cd" style="display:inline">같은 업종 PBR 중앙값 ${f.peerPbr.toFixed(2)}배</span>`:""}</span><br>`:""}${(()=>{const E=f.cnsEps>0?f.cnsEps:f.eps;if(!(f.bps>0)||E==null)return "";const roe=E/f.bps,pb=px/f.bps;if(roe<=0)return `<span style="color:#b91c1c">ROE ${(roe*100).toFixed(1)}% (적자) · 이익으로 PBR을 뒷받침하지 못함</span><br>`;const fp=roe/.08,r=pb/fp,[t,c]=r>1.1?["이익에 비해 PBR이 높음","#b91c1c"]:r<.9?["이익에 비해 PBR이 낮음","#2563eb"]:["이익에 맞는 PBR","#16a34a"];return `<span title="ROE = ${E===f.cnsEps?"올해 예상":"최근"} 주당순이익 ÷ 주당순자산 · 적정 PBR = ROE ÷ 기대수익률 8%">ROE ${(roe*100).toFixed(1)}%${E===f.cnsEps?"(예상)":""} → 적정 PBR <b>${fp.toFixed(2)}배</b></span><br><span style="color:${c};font-weight:600">지금 PBR ${pb.toFixed(2)}배 = ${t}</span><br>`;})()}<span style="color:${col}">${tip}</span>
     <details onclick="event.stopPropagation()"><summary>평가 근거 ${(f.methods||[]).length}가지 (중앙값)</summary>${why}${f.peers&&f.peers.length?`<div>비교한 같은 업종: ${f.peers.map(esc).join(", ")}</div>`:""}</details></div></div>`;}
-function renderWatch(){fairLoad(watch.map(w=>w.s));if(!renderWatch.spk){renderWatch.spk=1;tmSpk(watch.filter(w=>isKR(w.s)).map(w=>codeOf(w.s))).finally(()=>{renderWatch.spk=0;});}  // 그래프는 40종목씩
+function renderWatch(){if(!document.activeElement?.matches?.("#watchBody input"))buyAutoRun();fairLoad(watch.map(w=>w.s));if(!renderWatch.spk){renderWatch.spk=1;tmSpk(watch.filter(w=>isKR(w.s)).map(w=>codeOf(w.s))).finally(()=>{renderWatch.spk=0;});}  // 그래프는 40종목씩
   if(grpAt||grpBusy)renderGroups();
   renderTradeTop();
   const tb=document.getElementById("watchBody");
-  if(!watch.length){tb.innerHTML=`<tr><td colspan="10" class="empty">위 입력칸이나 추천 카드의 "관심 추가"로 종목을 넣으세요.</td></tr>`;return;}
+  if(!watch.length){tb.innerHTML=`<tr><td colspan="7" class="empty">위 입력칸이나 추천 카드의 "관심 추가"로 종목을 넣으세요.</td></tr>`;return;}
   let lastGrp=null;
   const grpHead=w=>{const g=grpOf(w.s)||"그 외 관심종목";if(g===lastGrp)return "";lastGrp=g;const n=watch.filter(x=>(grpOf(x.s)||"그 외 관심종목")===g).length;
-    return `<tr class="wgrp"><td colspan="10" class="l" style="background:var(--sunk);font-weight:700;font-size:13px;padding-top:10px;padding-bottom:8px">${esc(g)} <span class="cd" style="display:inline;font-weight:400">${n}종목</span></td></tr>`;};
+    return `<tr class="wgrp"><td colspan="7" class="l" style="background:var(--sunk);font-weight:700;font-size:13px;padding-top:10px;padding-bottom:8px">${esc(g)} <span class="cd" style="display:inline;font-weight:400">${n}종목</span></td></tr>`;};
   tb.innerHTML=watch.map((w,i)=>grpHead(w)+(()=>{const d=wdata[w.s];
-    if(!d)return `<tr><td class="l"><div class="wkwrap"><div class="wkinfo">${wName(w.s,null,true)}</div>${spkHtml(w.s,true)}</div></td><td colspan="9" class="l muted">불러오는 중…</td></tr>`;
-    if(d.error)return `<tr><td class="l"><div class="wkwrap"><div class="wkinfo">${wName(w.s,null,true)}${briefBtn(w.s)}${tpBtn(w.s)}${rankBtns(w.s)}${memoOf(w.s)}</div>${spkHtml(w.s,true)}</div></td>${(q=>q?`<td class="num">${fmtP(q.price,w.s)}</td><td class="num ${cls(q.chg)}">${fmtPct(q.chg)}</td><td class="l muted" title="${esc(d.error)}">분석 불가</td>`:`<td colspan="3" class="l muted">${esc(d.error)}</td>`)(nxOnly(w.s))}<td>${buyCell(w,i)}</td>${lowCell(d,w.s)}<td class="num muted">-</td><td class="num muted">-</td><td><input class="tg" data-tg="sell" data-i="${i}" inputmode="decimal" value="${w.sell??""}" placeholder="-" aria-label="내 목표 매도가"></td><td>${delCell(w,i)}</td></tr>`;
-    return `<tr class="click" data-an="${w.s}"><td class="l"><div class="wkwrap"><div class="wkinfo">${wName(w.s,d,true)}${briefBtn(w.s)}${tpBtn(w.s)}${rankBtns(w.s)}${memoOf(w.s)}${fairHtml(w.s,d.price)}</div>${spkHtml(w.s,true)}</div></td><td class="num${nearBuy(w,d)?" nearbuy":""}"${nearBuy(w,d)?` title="내 목표 매수가 ${fmtP(w.buy,w.s)}까지 ${d.price<=w.buy?"도달":fmtPct(w.buy/d.price-1)} (${NEAR_PCT}% 이내)"`:""}>${wPxCell(d,w.s)}</td><td class="num">${wChgCell(d,w.s)}</td><td><span class="pill ${d.level}">${LV[d.level]}</span></td>
-      <td>${buyCell(w,i)}</td>${lowCell(d,w.s)}
-      <td class="num" style="color:var(--teal-2);font-weight:600">${fmtP(d.plan.e1,w.s)}</td><td class="num up" style="font-weight:600">${fmtP(d.plan.t1,w.s)}</td>
+    if(!d)return `<tr><td class="l"><div class="wkwrap"><div class="wkinfo">${wName(w.s,null,true)}</div>${spkHtml(w.s,true)}</div></td><td colspan="6" class="l muted">불러오는 중…</td></tr>`;
+    if(d.error)return `<tr><td class="l"><div class="wkwrap"><div class="wkinfo">${wName(w.s,null,true)}${briefBtn(w.s)}${tpBtn(w.s)}${rankBtns(w.s)}${memoOf(w.s)}</div>${spkHtml(w.s,true)}</div></td>${(q=>`<td class="num">${q?fmtP(q.price,w.s):"-"}${wBuys(w,i,d,null)}</td>${q?`<td class="num ${cls(q.chg)}">${fmtPct(q.chg)}</td><td class="l muted" title="${esc(d.error)}">분석 불가</td>`:`<td colspan="2" class="l muted">${esc(d.error)}</td>`}`)(nxOnly(w.s))}<td class="num muted">-</td><td><input class="tg" data-tg="sell" data-i="${i}" inputmode="decimal" value="${w.sell??""}" placeholder="-" aria-label="내 목표 매도가"></td><td>${delCell(w,i)}</td></tr>`;
+    return `<tr class="click" data-an="${w.s}"><td class="l"><div class="wkwrap"><div class="wkinfo">${wName(w.s,d,true)}${briefBtn(w.s)}${tpBtn(w.s)}${rankBtns(w.s)}${memoOf(w.s)}${fairHtml(w.s,d.price)}</div>${spkHtml(w.s,true)}</div></td><td class="num${nearBuy(w,d)?" nearbuy":""}"${nearBuy(w,d)?` title="내 목표 매수가 ${fmtP(w.buy,w.s)}까지 ${d.price<=w.buy?"도달":fmtPct(w.buy/d.price-1)} (${NEAR_PCT}% 이내)"`:""}>${wPxCell(d,w.s)}${wBuys(w,i,d,d.plan.e1)}</td><td class="num">${wChgCell(d,w.s)}</td><td><span class="pill ${d.level}">${LV[d.level]}</span></td>
+      <td class="num up" style="font-weight:600">${fmtP(d.plan.t1,w.s)}</td>
       <td><input class="tg" data-tg="sell" data-i="${i}" inputmode="decimal" value="${w.sell??""}" placeholder="-" aria-label="내 목표 매도가"></td>
       <td>${delCell(w,i)}</td></tr>`;})()).join("");
 }
 // 6개월 최저가 — 일봉 저가 기준, 날짜와 지금 가격이 최저가보다 몇 % 위인지 함께
 function lowIn(d,days){const b=d&&d.bars;if(!b||!b.length)return null;const from=b[b.length-1][0]-days*86400;let m=null;
   for(const x of b)if(x[0]>=from&&x[3]>0&&(!m||x[3]<m[3]))m=x;return m&&{p:m[3],t:m[0]};}
+// 현재가 아래 세로 칸: 내 목표 매수가 · 6개월 최저가 · 자동 1차 매수가
+function lowHtml(d,s){const b=d&&!d.error?lowIn(d,182):null;if(!b)return `<span class="muted">-</span>`;
+  const dd=t=>new Date(t*1000).toLocaleDateString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",weekday:"short"}),px=d.price,up=px&&b.p?px/b.p-1:null;
+  return `<span title="최근 6개월 최저 ${fmtP(b.p,s)} (${dd(b.t)})"><b>${fmtP(b.p,s)}</b><div class="cd">${dd(b.t)}${up!=null?`<br>지금 ${fmtPct(up)}`:""}</div></span>`;}
+const wBuys=(w,i,d,e1)=>`<div class="wbuys"><div class="wbl">내 목표 매수가</div>${buyCell(w,i)}<div class="wbl">6개월 최저가</div>${lowHtml(d,w.s)}<div class="wbl">자동 1차 매수가</div><b style="color:var(--teal-2)">${e1!=null?fmtP(e1,w.s):"-"}</b></div>`;
 function lowCell(d,s){const b=lowIn(d,182);if(!b)return `<td class="num muted">-</td>`;
   const dd=t=>new Date(t*1000).toLocaleDateString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",weekday:"short"}),px=d.price,up=px&&b.p?px/b.p-1:null;
   return `<td class="num lowc" title="최근 6개월 최저 ${fmtP(b.p,s)} (${dd(b.t)})"><b>${fmtP(b.p,s)}</b><div class="cd">${dd(b.t)}${up!=null?` · 지금 ${fmtPct(up)}`:""}</div></td>`;}
@@ -2869,7 +2874,17 @@ setInterval(loadSpikes,60000);setTimeout(loadSpikes,5000);document.addEventListe
 const memoOf=s=>memoText(s)?`<div class="cd" style="color:var(--teal-2)">${esc(memoText(s))}</div>`:"";
 const fmtIn=v=>v==null||v===""?"":Number(v).toLocaleString("ko-KR",{maximumFractionDigits:2});
 const buyCell=(w,i)=>{const base=MY_FIX[w.s]?.buy,changed=base!=null&&w.buy!==base;
-  return `<div class="tgrow"><input class="tg" data-tg="buy" data-i="${i}" data-orig="${fmtIn(w.buy)}" inputmode="decimal" enterkeyhint="done" value="${fmtIn(w.buy)}" placeholder="-" aria-label="${esc(nameOf(w.s))} 내 목표 매수가" style="font-weight:700"><button class="tgsave" data-save="${i}" disabled aria-label="${esc(nameOf(w.s))} 내 목표 매수가 수정하기">수정</button></div>${changed?`<div class="cd" style="white-space:nowrap">처음 ${fmtP(base,w.s)} <button class="bfreset" data-reset="${w.s}" title="처음 목표가로 되돌리기" aria-label="처음 목표가로 되돌리기">↺</button></div>`:""}`;};
+  return `<div class="tgrow"><input class="tg" data-tg="buy" data-i="${i}" data-orig="${fmtIn(w.buy)}" inputmode="decimal" enterkeyhint="done" value="${fmtIn(w.buy)}" placeholder="-" aria-label="${esc(nameOf(w.s))} 내 목표 매수가" style="font-weight:700"><button class="tgsave" data-save="${i}" disabled aria-label="${esc(nameOf(w.s))} 내 목표 매수가 수정하기">수정</button></div>${buyAutoNote(w)}`;};
+// 내 목표 매수가 자동: 매일 처음 시세를 받을 때 (3개월 최저가 + 현재가) ÷ 2 (호가 단위로 맞춤). 직접 수정하면 그날은 그 값 유지, 다음 날 다시 자동
+var BAUTO;function bA(){return BAUTO||(BAUTO=store.get("buyAuto",{}));}function bDay(){return new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Seoul"});}
+function buyAutoVal(s,d){const b=d&&!d.error&&d.price?lowIn(d,91):null;return b&&b.p?roundP((b.p+d.price)/2,s):null;}
+function buyAutoNote(w){const a=bA()[w.s];if(!a||a.day!==bDay())return "";
+  if(a.man&&w.buy!==a.v)return `<div class="cd" style="color:#b45309">직접 수정(오늘만)<br>자동값 ${fmtP(a.v,w.s)} <button class="bfreset" data-bauto="${w.s}" title="자동값(3개월 최저가와 현재가의 중간)으로 되돌리기" aria-label="${esc(nameOf(w.s))} 자동 목표 매수가로 되돌리기">↺</button></div>`;
+  return `<div class="cd" title="${a.lo?`3개월 최저 ${fmtP(a.lo,w.s)} · 계산 때 현재가 ${fmtP(a.px,w.s)}`:""}">자동 (3개월 최저·현재가 중간)</div>`;}
+function buyAutoRun(){const day=bDay();let ch=false;
+  for(const w of watch){const a=bA()[w.s];if(a&&a.day===day)continue;const d=wdata[w.s];if(!d||d.error||!d.bars)continue;const v=buyAutoVal(w.s,d);if(!v)continue;
+    const lo=lowIn(d,91).p;w.buy=v;MY_BUY[w.s]=v;delete fired[w.s+"b"];bA()[w.s]={day,v,lo,px:d.price};ch=true;}
+  if(ch){store.set("buyAuto",bA());store.set("myBuy",MY_BUY);store.set("watch",watch);}}
 // 목표가를 입력하는 중에는 자동 갱신이 칸을 다시 그리지 않도록, 입력을 마칠 때(포커스가 빠질 때)까지 미룸
 let rwPending=false;
 // 수정 중(값을 바꿨는데 아직 '수정'을 안 누름)인 매수가 입력칸
@@ -2889,6 +2904,7 @@ function saveBuy(i){const t=document.querySelector(`#watchBody input[data-tg="bu
   if(MY_FIX[w.s]){if(w.buy==null)w.buy=MY_FIX[w.s].buy;if(w.buy===MY_FIX[w.s].buy)delete MY_BUY[w.s];else MY_BUY[w.s]=w.buy;}
   else if(w.buy!=null)MY_BUY[w.s]=w.buy;else delete MY_BUY[w.s];
   store.set("myBuy",MY_BUY);delete fired[w.s+"b"];store.set("watch",watch);
+  {const day=bDay(),a=bA()[w.s];bA()[w.s]={...(a&&a.day===day?a:{day,v:buyAutoVal(w.s,wdata[w.s])}),day,man:true};store.set("buyAuto",bA());}
   t.dataset.orig=t.value=fmtIn(w.buy);t.blur();
   toast(w.buy?`${nameOf(w.s)} 내 목표 매수가를 ${fmtP(w.buy,w.s)}로 수정했습니다.`:`${nameOf(w.s)} 내 목표 매수가를 지웠습니다.`);
   renderWatch();checkAlerts();}
@@ -6562,6 +6578,7 @@ document.getElementById("mktSeg").addEventListener("click",e=>{const b=e.target.
 document.addEventListener("click",e=>{
   const del=e.target.closest("[data-del]");if(del){e.stopPropagation();if(MY_FIX[watch[+del.dataset.del]?.s])return;watch.splice(+del.dataset.del,1);store.set("watch",watch);renderWatch();return;}
   const ad=e.target.closest("[data-addw]");if(ad){e.stopPropagation();addWatch(ad.dataset.addw);ad.disabled=true;ad.textContent="관심종목에 있음";return;}
+  const ba=e.target.closest("[data-bauto]");if(ba){e.stopPropagation();const s=ba.dataset.bauto,w=watch.find(x=>x.s===s),a=bA()[s];if(w&&a&&a.v){w.buy=a.v;MY_BUY[s]=a.v;a.man=false;delete fired[s+"b"];store.set("buyAuto",bA());store.set("myBuy",MY_BUY);store.set("watch",watch);renderWatch();checkAlerts();toast(`${nameOf(s)} 내 목표 매수가를 자동값 ${fmtP(a.v,s)}으로 되돌렸습니다.`);}return;}
   const rs=e.target.closest("[data-reset]");if(rs){e.stopPropagation();const s=rs.dataset.reset,w=watch.find(x=>x.s===s);delete MY_BUY[s];store.set("myBuy",MY_BUY);if(w)w.buy=MY_FIX[s].buy;store.set("watch",watch);renderWatch();checkAlerts();toast(`${nameOf(s)} 내 목표 매수가를 처음 값 ${fmtP(MY_FIX[s].buy,s)}로 되돌렸습니다.`);return;}
   const ir=e.target.closest("[data-irank]");if(ir){e.stopPropagation();openRank(ir.dataset.irank,ir.dataset.rside);return;}
   const wd=e.target.closest("[data-wdel]");if(wd){e.stopPropagation();delWatch(wd.dataset.wdel);return;}
