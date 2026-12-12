@@ -645,6 +645,10 @@ SEC5_THEMES = [
     ("반도체기판", [("theme", 608), ("theme", 557)], ["195870"], {}),
     ("전고체배터리", [("theme", 472)], []),
     ("ESS배터리", [("theme", 329)], []),
+    # 한한령(중국의 한국 콘텐츠·관광 제한) 해제 수혜: 엔터·면세점·카지노·여행 테마 + 중국 매출 큰 화장품·드라마
+    ("한한령", [("theme", 128), ("theme", 380), ("theme", 47), ("theme", 147)],
+     ["090430", "051900", "002790", "192820", "161890", "018290", "237880", "253450", "035760"],
+     {"skip": ["035720", "025770"]}),  # 카카오·한국정보통신(결제)은 테마에 딸려 오지만 한한령과 거리가 멂
     # 로봇 완제품(산업·협동·휴머노이드·서비스·물류·의료 로봇)을 만드는 회사
     ("로봇", [], ["454910", "277810", "348340", "455900", "117730", "090360", "388720", "270660", "466100", "090710",
                 "056080", "048770", "094940", "282880", "232680", "066430", "439960", "459510", "475400", "460940",
@@ -671,7 +675,8 @@ def _kr_sec5(per=8):
         mem = []
         for it in items:
             mem += [m["code"] for m in got.get(it) or []]
-        skip = set(sets.get(opt.get("skip"), ()))
+        sk = opt.get("skip")
+        skip = set(sets.get(sk, ()) if isinstance(sk, str) else (sk or ()))
         for it in opt.get("skipItems", ()):
             skip |= {m["code"] for m in got.get(it) or []}
         only = set(sets[opt["only"]]) if opt.get("only") else None
@@ -3867,6 +3872,94 @@ class Handler(SimpleHTTPRequestHandler):
         return self._json(ai_chat(q, body.get("history"), body.get("context")))
 
 
+# ───────── 섹터별상위5분석 '매수추천점수순위' → 매일 06:30 한글 문서(HWPX)로 저장 ─────────
+BUY_DIR = r"C:\Users\user\Documents\0매수추천순위알림"  # 사용자가 정한 저장 폴더
+BUY_AT = (6, 30)  # 매일 이 시각(한국 시각) 이후 그날 파일이 없으면 만듦
+
+
+def _buy_rank(d):
+    """매수 추천 종목만 모아 점수 순 (여러 섹터에 겹치면 한 번만, 속한 섹터는 모두)"""
+    m = {}
+    for x in d.get("sectors", []):
+        for c in x["stocks"]:
+            if c.get("verdict") != "매수 추천":
+                continue
+            o = m.get(c["code"])
+            if not o:
+                m[c["code"]] = {"c": c, "xs": [x]}
+            else:
+                o["xs"].append(x)
+                if c["score"] > o["c"]["score"]:
+                    o["c"] = c
+    L = list(m.values())
+    L.sort(key=lambda o: (-o["c"]["score"], -(o["c"].get("tv") or 0)))
+    for o in L:
+        o["xs"].sort(key=lambda x: x["rank"])
+    return L
+
+
+def build_buy_doc(now=None):
+    now = now or dt.datetime.now(KST)
+    d = _kr_sec5()  # 보고서는 캐시 대신 새로 분석
+    if not d or d.get("error"):
+        raise RuntimeError((d or {}).get("error") or "섹터 분석 실패")
+    L = _buy_rank(d)
+    fairs = dict(zip([o["c"]["symbol"] for o in L], _pool.map(lambda o: fair(o["c"]["symbol"]), L)))
+    wd = "월화수목금토일"[now.weekday()]
+    title = f"매수추천점수순위 {now.year}년 {now.month}월 {now.day}일({wd})"
+    eok = lambda v: ("-" if v is None else (f"{v / 10000:,.2f}조" if abs(v) >= 10000 else f"{v:,.0f}억"))  # noqa: E731
+    pc = lambda v: ("-" if v is None else f"{v * 100:+.0f}%")  # noqa: E731
+    P = [(1, [(1, title)]),
+         (1, [(3, f"{now:%H:%M} 작성 · 업종·테마 {d['total']}개 섹터의 상위 5종목 중 '매수 추천' {len(L)}종목 · 주가 레이더 섹터별상위5분석")])]
+    top = sorted(d["sectors"], key=lambda x: x["rank"])
+    P.append((0, [(6, "섹터 상승률 상위  "), (0, " · ".join(f"{x['rank']}위 {x['name']} {x['chg']:+.2f}%" for x in top[:5]))]))
+    P.append((0, [(6, "섹터 상승률 하위  "), (0, " · ".join(f"{x['rank']}위 {x['name']} {x['chg']:+.2f}%" for x in top[-5:]))]))
+    P.append((2, [(2, "■ 매수추천점수 TOP 10")]))
+    for i, o in enumerate(L[:10]):
+        c = o["c"]
+        P.append((0, [(4, f"{i + 1}위  "), (6, c["name"]), (3, f"  {', '.join(x['name'] for x in o['xs'])}"),
+                      (0, f"  ·  {c['score']}점  ·  {c['price']:,.0f}원 {c['chgPct']:+.2f}%")]))
+    P.append((2, [(2, "■ 전체 순위와 근거")]))
+    for i, o in enumerate(L):
+        c, f = o["c"], o["c"].get("fin") or {}
+        P.append((2, [(4, f"{i + 1}위  "), (6, f"{c['name']} ({c['code']} · {'코스피' if c['market'] == 'KOSPI' else '코스닥'})"),
+                      (4, f"   {c['score']}점"), (3, f"  (거래 {c['sv']} + 실적 {c['sf']})")]))
+        P.append((3, [(3, "섹터: " + " · ".join(f"{x['name']}(상승률 {x['rank']}위 {x['chg']:+.2f}%)" for x in o["xs"]))]))
+        tv = c.get("tv") or 0
+        P.append((3, [(0, f"현재가 {c['price']:,.0f}원  {c['chgPct']:+.2f}%  ·  거래대금 {eok(tv / 100)}")]))
+        P.append((3, [(0, f"실적: 최근 4분기 영업이익 {eok(f.get('op4'))} · 영업이익 증가 {pc(c.get('opG'))} · 매출 증가 {pc(c.get('salesG'))}"
+                          + (f" · ROE {f['roe']:.1f}%" if f.get("roe") is not None else "")
+                          + (f" · 부채비율 {f['debt']:,.0f}%" if f.get("debt") is not None else ""))]))
+        fv = fairs.get(c["symbol"]) or {}
+        if fv.get("fair") and c.get("price"):
+            g = c["price"] / fv["fair"] - 1
+            st = "크게 고평가" if g >= .3 else "고평가" if g >= .1 else "적정" if g > -.1 else "저평가" if g > -.3 else "크게 저평가"
+            P.append((3, [(5, f"적정주가 {fv['fair']:,.0f}원 → 지금 {st} {g * 100:+.0f}%")]))
+        if c.get("why"):
+            P.append((3, [(0, "근거: " + " · ".join(map(str, c["why"])))]))
+    P.append((0, [(3, "")]))
+    P.append((0, [(3, "점수: 거래(업종 안 거래대금 순위·등락, 40점) + 실적(최근 4분기 영업이익 흑자, 전년 같은 분기 대비 영업이익·매출 증가, ROE, 부채비율, 60점). "
+                      "70점 이상이면서 흑자인 종목을 '매수 추천'으로 표시합니다. 시세는 전 거래일 마감 기준이며, 규칙으로 고른 목록일 뿐 투자 권유가 아닙니다.")]))
+    return title, P, f"매수추천점수순위_{now:%Y-%m-%d}({wd}).hwpx"
+
+
+def save_buy_report(now=None):
+    now = now or dt.datetime.now(KST)
+    title, P, name = build_buy_doc(now)
+    os.makedirs(BUY_DIR, exist_ok=True)
+    path = os.path.join(BUY_DIR, name)
+    _write_hwpx(path, title, P)
+    print(f"[매수추천점수순위] 저장 → {path}")
+    return path
+
+
+def _buy_report_due(now):
+    if (now.hour, now.minute) < BUY_AT:
+        return False
+    wd = "월화수목금토일"[now.weekday()]
+    return not os.path.exists(os.path.join(BUY_DIR, f"매수추천점수순위_{now:%Y-%m-%d}({wd}).hwpx"))
+
+
 def main():
     try:
         sys.stdout.reconfigure(errors="replace")
@@ -3897,6 +3990,18 @@ def main():
                 pass
             time.sleep(5)
     threading.Thread(target=jump_loop, daemon=True).start()
+
+    def buy_report_loop():  # 매일 06:30 매수추천점수순위 한글 보고서 (그 시각에 꺼져 있었으면 켜진 뒤 바로)
+        fail = 0
+        while True:
+            try:
+                if time.time() >= fail and _buy_report_due(dt.datetime.now(KST)):
+                    save_buy_report()
+            except Exception as e:  # noqa: BLE001
+                print(f"[매수추천점수순위] 저장 실패: {e}")
+                fail = time.time() + 600  # 실패하면 10분 뒤 다시
+            time.sleep(30)
+    threading.Thread(target=buy_report_loop, daemon=True).start()
     url = f"http://localhost:{PORT}"
     print(f"주가 레이더 실행 중 → {url}  (종료: Ctrl+C)")
     if LAN:

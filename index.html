@@ -152,6 +152,7 @@ a{color:inherit}
 .s5nm{cursor:pointer;font-weight:700}.s5nm:hover{text-decoration:underline}
 .s5dt{border:1px solid var(--teal);background:var(--card);color:var(--teal-2);border-radius:99px;font-size:11.5px;font-weight:700;padding:2px 9px;cursor:pointer;vertical-align:middle}.s5dt:hover{background:var(--teal);color:#fff}
 .s5th{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:6px;background:#f3e8ff;color:#7c3aed;vertical-align:middle}
+.s5aw{border:1px solid #f59e0b;background:var(--card);color:#b45309;border-radius:99px;font-size:11.5px;font-weight:700;padding:2px 9px;cursor:pointer;vertical-align:middle}.s5aw:hover:not(:disabled){background:#f59e0b;color:#fff}.s5aw:disabled{border-color:var(--line);color:var(--ink-3);cursor:default}
 .s5why{font-size:11.5px;color:var(--ink-3);margin-top:2px}
 .s5fig{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:86px;min-height:60px;padding:4px 6px;border:1px solid var(--line,#e2e8f0);border-radius:10px;background:var(--sunk,#f8fafc);text-align:center}.s5fig svg{display:block}.s5fst{font-size:11px;font-weight:800;margin-top:1px;white-space:nowrap}
 .s5tbl td.s5stk{white-space:normal;width:260px;min-width:260px;max-width:260px}.s5stk .s5vd,.s5stk>.sub{white-space:nowrap}.s5stk .s5why{white-space:normal;line-height:1.35}
@@ -1253,11 +1254,11 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
 <!-- ═════ 섹터별상위5분석 ═════ -->
 <section data-view="sec5" class="content" style="padding:0" hidden>
   <div class="card"><div class="ch"><h2>섹터별상위5분석</h2><span class="sub" id="s5Sub"></span>
-    <div class="seg" id="s5Ord"><button data-o="buy" aria-pressed="false">⭐ 매수추천 모음</button><button data-o="up" aria-pressed="true">상승률 높은 섹터부터</button><button data-o="down" aria-pressed="false">상승률 낮은 섹터부터</button></div>
+    <div class="seg" id="s5Ord"><button data-o="buy" aria-pressed="false">⭐ 매수추천점수순위</button><button data-o="up" aria-pressed="true">상승률 높을 섹터부터</button><button data-o="down" aria-pressed="false">상승률 낮을 섹터부터</button></div>
     <button class="btn ghost sm" id="s5Reload">새로 분석</button></div>
     <div class="jumpbar"><form class="search" id="s5Find" autocomplete="off" style="flex:1 1 260px"><input id="s5Q" placeholder="🔎 섹터·종목 이름으로 거르기 (예: 반도체, 은행, 삼성)" aria-label="섹터·종목 거르기"></form>
       <form class="search" id="anForm" autocomplete="off" style="flex:1 1 300px"><input id="anInput" list="symList" placeholder="종목 직접 분석: 이름·코드·티커 (예: 삼성전자, TSLA)" aria-label="종목 검색"><datalist id="symList"></datalist><button class="btn sm" type="submit">상세 분석</button></form></div>
-    <div class="cb"><p class="note" style="margin:0 0 10px">네이버 업종과 직접 만든 테마 섹터(양자·AI안경·AI안경보안·초전도체·AI보안·반도체전공정·반도체후공정·반도체기판·전고체배터리·ESS배터리·로봇·로봇부품)마다 오늘 <b>거래대금 상위 8종목</b>을 후보로 놓고, <b>거래</b>(업종 안 거래대금 순위·오늘 등락, 40점)와 <b>실적</b>(최근 4분기 영업이익 흑자, 전년 같은 분기 대비 영업이익·매출 증가, ROE, 부채비율, 60점)으로 100점 점수를 매겨 상위 5종목을 보여줍니다. 70점 이상이면서 흑자인 종목은 <b>매수 추천</b>, 55점 이상은 <b>관심</b>, 적자는 <b>주의</b>로 표시합니다. 섹터 왼쪽 숫자는 오늘 업종 상승률 순위입니다. <b>상세보기</b>나 종목 이름을 누르면 매수·매도 시점 판독 화면이 팝업으로 뜹니다. 규칙으로 고른 목록이며 투자 권유가 아닙니다.</p>
+    <div class="cb"><p class="note" style="margin:0 0 10px">네이버 업종과 직접 만든 테마 섹터(양자·AI안경·AI안경보안·초전도체·AI보안·반도체전공정·반도체후공정·반도체기판·전고체배터리·ESS배터리·로봇·로봇부품·한한령)마다 오늘 <b>거래대금 상위 8종목</b>을 후보로 놓고, <b>거래</b>(업종 안 거래대금 순위·오늘 등락, 40점)와 <b>실적</b>(최근 4분기 영업이익 흑자, 전년 같은 분기 대비 영업이익·매출 증가, ROE, 부채비율, 60점)으로 100점 점수를 매겨 상위 5종목을 보여줍니다. 70점 이상이면서 흑자인 종목은 <b>매수 추천</b>, 55점 이상은 <b>관심</b>, 적자는 <b>주의</b>로 표시합니다. 섹터 왼쪽 숫자는 오늘 업종 상승률 순위입니다. <b>상세보기</b>나 종목 이름을 누르면 매수·매도 시점 판독 화면이 팝업으로 뜹니다. 규칙으로 고른 목록이며 투자 권유가 아닙니다.</p>
       <div class="tw"><table class="s5tbl"><thead><tr><th class="l">섹터<br><span class="th2">상승률 순위 · 등락</span></th><th>순위</th><th class="l">종목</th><th>적정주가<br><span class="th2">위치</span></th><th>현재가<br><span class="th2">등락</span></th><th>거래대금</th><th class="l">실적<br><span class="th2">최근 4분기 영업이익 · 증가율</span></th></tr></thead><tbody id="s5Body"><tr><td colspan="7"><div class="empty">섹터별 분석을 불러오는 중…</div></td></tr></tbody></table></div></div>
   </div>
 </section>
@@ -2424,7 +2425,7 @@ function s5Render(){const body=document.getElementById("s5Body");if(!body)return
 function s5Cells(c){const f=c.fin||{},sym=c.symbol,pct=v=>v==null||!isFinite(v)?"-":(v>0?"+":"")+(v*100).toFixed(0)+"%";
     const fin=f.op4==null?`<span class="sub">실적 자료 없음</span>`:`<span class="num ${cls(f.op4)}">${fmtEok(f.op4).replace(/^\+/,"")}</span> <span class="sub">영업이익 증가 <b class="${cls(c.opG)}">${pct(c.opG)}</b> · 매출 <b class="${cls(c.salesG)}">${pct(c.salesG)}</b>${f.roe!=null?` · ROE ${f.roe.toFixed(1)}%`:""}</span>`;
     return `
-      <td class="l s5stk"><span class="s5nm" data-pop="${sym}">${esc(c.name)}</span> ${briefBtn(sym)} <button class="s5dt" data-pop="${sym}">상세보기</button><br><span class="sub">${c.code} · ${c.market==="KOSPI"?"코스피":"코스닥"}</span><div class="s5vd"><span class="pill ${S5V[c.verdict]||"hold"}">${esc(c.verdict)}</span><b class="s5sc">${c.score}점</b><span class="sub">거래 ${c.sv} + 실적 ${c.sf}</span></div>${c.why&&c.why.length?`<div class="s5why">${c.why.map(esc).join(" · ")}</div>`:""}</td>
+      <td class="l s5stk"><span class="s5nm" data-pop="${sym}">${esc(c.name)}</span> ${briefBtn(sym)} <button class="s5dt" data-pop="${sym}">상세보기</button> ${watch.some(w=>w.s===sym)?`<button class="s5aw" disabled>관심종목에 있음</button>`:`<button class="s5aw" data-addw="${sym}">+관심종목</button>`}<br><span class="sub">${c.code} · ${c.market==="KOSPI"?"코스피":"코스닥"}</span><div class="s5vd"><span class="pill ${S5V[c.verdict]||"hold"}">${esc(c.verdict)}</span><b class="s5sc">${c.score}점</b><span class="sub">거래 ${c.sv} + 실적 ${c.sf}</span></div>${c.why&&c.why.length?`<div class="s5why">${c.why.map(esc).join(" · ")}</div>`:""}</td>
       <td>${fairFig(sym,c.price)}</td>
       <td class="num">${fmtP(c.price,sym)}<div class="${cls(c.chgPct)}" style="font-size:12px">${fmtPct(c.chgPct,false)}</div></td>
       <td class="num">${c.tv>=100?fmtEok(c.tv/100).replace(/^\+/,""):Math.round(c.tv).toLocaleString("ko-KR")+"백만"}</td>
@@ -2432,6 +2433,7 @@ function s5Cells(c){const f=c.fin||{},sym=c.symbol,pct=v=>v==null||!isFinite(v)?
 function s5Fair(){if(S5.d&&view==="sec5")fairLoad(S5.d.sectors.flatMap(x=>x.stocks.map(c=>c.symbol)));}
 document.getElementById("s5Ord").addEventListener("click",e=>{const b=e.target.closest("button[data-o]");if(!b)return;S5.ord=b.dataset.o;document.querySelectorAll("#s5Ord button").forEach(x=>x.setAttribute("aria-pressed",x===b));s5Render();});
 document.getElementById("s5Reload").addEventListener("click",()=>s5Load(true));
+document.getElementById("s5Body").addEventListener("click",e=>{if(e.target.closest("[data-addw]"))setTimeout(s5Render,600);});  // 관심종목에 넣으면 다른 섹터의 같은 종목도 '관심종목에 있음'으로
 document.getElementById("s5Q").addEventListener("input",e=>{S5.q=e.target.value;s5Render();clearTimeout(s5Top.t);if(S5.q.trim())s5Top.t=setTimeout(s5Top,700);});
 document.getElementById("s5Find").addEventListener("submit",e=>{e.preventDefault();s5Render();s5Top();});
 function s5Top(){const t=document.querySelector(".s5tbl");if(t)t.scrollIntoView({block:"start",behavior:"smooth"});}
