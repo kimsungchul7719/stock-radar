@@ -629,13 +629,22 @@ def _sec5_score(c, tv_rank, n):
 
 
 # 직접 만든 테마 섹터: (이름, [(네이버 종류, 번호)], 꼭 넣을 종목코드 — 관심종목에서 직접 묶은 종목)
+# 반도체 후공정(패키징·테스트·검사·본딩·소켓·프로브카드 등) 기업 — 네이버엔 전·후공정 구분 테마가 없어 직접 나눔
+SEC5_HUGONG = ["042700", "039030", "058470", "095340", "131290", "067310", "036540", "033640", "061970", "131970",
+               "089030", "003160", "232140", "092870", "253590", "080580", "098120", "031980", "064290", "053610",
+               "097800", "119830", "033170", "033160", "077360", "147760", "424980", "168360", "412350", "217190",
+               "089890", "200470", "405100", "321260", "425420"]
 SEC5_THEMES = [
     ("양자", [("theme", 426)], ["115500", "356680", "056360", "203650", "317120", "018260", "131760", "331740"]),
     ("AI안경", [("theme", 289)], ["053450", "418420", "452430", "190510", "085670"]),
     ("초전도체", [("theme", 537)], ["065350", "047310", "070300", "002240"]),
     ("AI보안", [("theme", 55)], ["263860", "042510", "456010", "192250", "488280"]),
-    ("반도체소부장", [("theme", 12), ("theme", 14), ("theme", 608)], []),
+    ("AI안경보안", [], ["263860", "042510", "456010", "192250", "488280"]),
+    ("반도체전공정", [("theme", 12), ("theme", 14)], [], {"skip": "hugong", "skipItems": [("theme", 608), ("theme", 557)]}),
+    ("반도체후공정", [("theme", 12), ("theme", 14)], "hugong", {"only": "hugong"}),
+    ("반도체기판", [("theme", 608), ("theme", 557)], ["195870"], {}),
     ("전고체배터리", [("theme", 472)], []),
+    ("ESS배터리", [("theme", 329)], []),
 ]
 
 
@@ -645,13 +654,20 @@ def _kr_sec5(per=8):
     groups = [{**g, "kind": "industry", "key": "i%s" % g["no"]} for g in ind["rows"] if g["count"] >= 3]
     lists = [[m["code"] for m in ms] for ms in _pool.map(lambda g: _group_members("industry", g["no"], per), groups)]
     # 테마 섹터: 구성 종목 전체 + 직접 넣은 종목 → 등락은 구성 종목 평균, 후보는 거래대금 상위 per종목
-    jobs = sorted({it for _, items, _ in SEC5_THEMES for it in items})
+    jobs = sorted({it for t in SEC5_THEMES for it in list(t[1]) + list((t[3] if len(t) > 3 else {}).get("skipItems", ()))})
     got = dict(zip(jobs, _pool.map(lambda j: _group_members(j[0], j[1], 300), jobs)))
-    for name, items, extra in SEC5_THEMES:
+    sets = {"hugong": SEC5_HUGONG}
+    for t in SEC5_THEMES:
+        name, items, extra, opt = (tuple(t) + ({},))[:4]
+        extra = sets.get(extra, extra) if isinstance(extra, str) else extra
         mem = []
         for it in items:
             mem += [m["code"] for m in got.get(it) or []]
-        mem = [c for c in dict.fromkeys(mem + extra) if c in mk]
+        skip = set(sets.get(opt.get("skip"), ()))
+        for it in opt.get("skipItems", ()):
+            skip |= {m["code"] for m in got.get(it) or []}
+        only = set(sets[opt["only"]]) if opt.get("only") else None
+        mem = [c for c in dict.fromkeys(mem + list(extra)) if c in mk and c not in skip and (only is None or c in only)]
         if not mem:
             continue
         chs = [mk[c]["chgPct"] for c in mem]
