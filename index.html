@@ -1253,7 +1253,7 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
 <!-- ═════ 섹터별상위5분석 ═════ -->
 <section data-view="sec5" class="content" style="padding:0" hidden>
   <div class="card"><div class="ch"><h2>섹터별상위5분석</h2><span class="sub" id="s5Sub"></span>
-    <div class="seg" id="s5Ord"><button data-o="up" aria-pressed="true">상승률 높은 섹터부터</button><button data-o="down" aria-pressed="false">상승률 낮은 섹터부터</button></div>
+    <div class="seg" id="s5Ord"><button data-o="buy" aria-pressed="false">⭐ 매수추천 모음</button><button data-o="up" aria-pressed="true">상승률 높은 섹터부터</button><button data-o="down" aria-pressed="false">상승률 낮은 섹터부터</button></div>
     <button class="btn ghost sm" id="s5Reload">새로 분석</button></div>
     <div class="jumpbar"><form class="search" id="s5Find" autocomplete="off" style="flex:1 1 260px"><input id="s5Q" placeholder="🔎 섹터·종목 이름으로 거르기 (예: 반도체, 은행, 삼성)" aria-label="섹터·종목 거르기"></form>
       <form class="search" id="anForm" autocomplete="off" style="flex:1 1 300px"><input id="anInput" list="symList" placeholder="종목 직접 분석: 이름·코드·티커 (예: 삼성전자, TSLA)" aria-label="종목 검색"><datalist id="symList"></datalist><button class="btn sm" type="submit">상세 분석</button></form></div>
@@ -2399,7 +2399,7 @@ async function s5Load(force){if(S5.busy)return;S5.busy=true;if(!S5.d)s5Render();
   finally{S5.busy=false;}if(S5.d){s5Render();s5Fair();}}
 const S5V={"매수 추천":"buy2","관심":"buy1","관망":"hold","주의":"sell1"};
 function s5Render(){const body=document.getElementById("s5Body");if(!body)return;const d=S5.d;
-  if(!d){body.innerHTML=`<tr><td colspan="9"><div class="empty">섹터별 분석을 불러오는 중… (처음엔 10초쯤 걸립니다)</div></td></tr>`;return;}
+  if(!d){body.innerHTML=`<tr><td colspan="7"><div class="empty">섹터별 분석을 불러오는 중… (처음엔 10초쯤 걸립니다)</div></td></tr>`;return;}
   const q=S5.q.trim().toLowerCase().replace(/\s+/g,"");
   let secs=d.sectors.slice();if(S5.ord==="down")secs.reverse();
   // 검색: 섹터 이름이 맞는 섹터를 맨 위로 (똑같음 → 앞부분이 같음 → 이름에 들어 있음), 그 다음 종목 이름으로 걸린 섹터
@@ -2408,16 +2408,27 @@ function s5Render(){const body=document.getElementById("s5Body");if(!body)return
   const t=new Date(d.fetchedAt*1000);
   document.getElementById("s5Sub").textContent=`업종 ${d.total}개 중 ${d.sectors.length}개 · ${t.toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} 기준${S5.busy?" · 새로 분석 중…":""}`;
   if(!secs.length){body.innerHTML=`<tr><td colspan="7"><div class="empty">"${esc(S5.q)}"에 맞는 섹터·종목이 없습니다.</div></td></tr>`;return;}
-  const pct=v=>v==null||!isFinite(v)?"-":(v>0?"+":"")+(v*100).toFixed(0)+"%";
+  if(S5.ord==="buy"){  // 매수추천 모음: 여러 섹터에 겹치면 한 번만 (점수 높은 쪽), 속한 섹터는 모두 표시
+    const m=new Map();for(const x of d.sectors)for(const c of x.stocks){if(c.verdict!=="매수 추천")continue;const o=m.get(c.code);
+      if(!o)m.set(c.code,{c,xs:[x]});else{o.xs.push(x);if(c.score>o.c.score)o.c=c;}}
+    const nk=v=>v.toLowerCase().replace(/\s+/g,"");
+    let L=[...m.values()];if(q)L=L.filter(o=>nk(o.c.name).includes(q)||o.c.code.includes(q)||o.xs.some(x=>nk(x.name).includes(q)));
+    L.sort((a,b)=>b.c.score-a.c.score||b.c.tv-a.c.tv);
+    document.getElementById("s5Sub").textContent=`매수 추천 ${m.size}종목 · 점수 높은 순 · ${t.toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} 기준`;
+    body.innerHTML=L.length?L.map((o,i)=>`<tr class="s5first"><td class="l s5sec">${o.xs.sort((a,b)=>a.rank-b.rank).map(x=>`<div style="margin-bottom:4px"><span class="rk ${cls(x.chg)}" title="오늘 업종 상승률 순위">${x.rank}위</span><b style="font-size:13px">${esc(x.name)}</b> <span class="num ${cls(x.chg)}" style="font-size:12px;font-weight:700">${fmtPct(x.chg,false)}</span></div>`).join("")}</td><td class="num"><b>${i+1}</b></td>${s5Cells(o.c)}</tr>`).join("")
+      :`<tr><td colspan="7"><div class="empty">${q?`"${esc(S5.q)}"에 맞는 `:""}매수 추천 종목이 없습니다.</div></td></tr>`;
+    return;}
   body.innerHTML=secs.map(x=>x.stocks.map((c,i)=>{const f=c.fin||{},sym=c.symbol;
     const sec=i?"":`<td class="l s5sec" rowspan="${x.stocks.length}"><span class="rk ${cls(x.chg)}" title="오늘 업종 상승률 순위">${x.rank}위</span><b>${esc(x.name)}</b>${x.kind==="theme"?` <span class="s5th" title="네이버 테마 + 관심종목에서 직접 묶은 종목 · 등락은 구성 종목 평균">테마</span>`:""}<div class="num ${cls(x.chg)}" style="font-weight:700;margin-top:4px">${fmtPct(x.chg,false)}</div><div class="mv">${x.count}종목 · 오른 ${x.rise} · 내린 ${x.fall}</div></td>`;
+    return `<tr class="${i?"":"s5first"}">${sec}<td class="num">${i+1}</td>${s5Cells(c)}</tr>`;}).join("")).join("");}
+function s5Cells(c){const f=c.fin||{},sym=c.symbol,pct=v=>v==null||!isFinite(v)?"-":(v>0?"+":"")+(v*100).toFixed(0)+"%";
     const fin=f.op4==null?`<span class="sub">실적 자료 없음</span>`:`<span class="num ${cls(f.op4)}">${fmtEok(f.op4).replace(/^\+/,"")}</span> <span class="sub">영업이익 증가 <b class="${cls(c.opG)}">${pct(c.opG)}</b> · 매출 <b class="${cls(c.salesG)}">${pct(c.salesG)}</b>${f.roe!=null?` · ROE ${f.roe.toFixed(1)}%`:""}</span>`;
-    return `<tr class="${i?"":"s5first"}">${sec}<td class="num">${i+1}</td>
+    return `
       <td class="l s5stk"><span class="s5nm" data-pop="${sym}">${esc(c.name)}</span> ${briefBtn(sym)} <button class="s5dt" data-pop="${sym}">상세보기</button><br><span class="sub">${c.code} · ${c.market==="KOSPI"?"코스피":"코스닥"}</span><div class="s5vd"><span class="pill ${S5V[c.verdict]||"hold"}">${esc(c.verdict)}</span><b class="s5sc">${c.score}점</b><span class="sub">거래 ${c.sv} + 실적 ${c.sf}</span></div>${c.why&&c.why.length?`<div class="s5why">${c.why.map(esc).join(" · ")}</div>`:""}</td>
       <td>${fairFig(sym,c.price)}</td>
       <td class="num">${fmtP(c.price,sym)}<div class="${cls(c.chgPct)}" style="font-size:12px">${fmtPct(c.chgPct,false)}</div></td>
       <td class="num">${c.tv>=100?fmtEok(c.tv/100).replace(/^\+/,""):Math.round(c.tv).toLocaleString("ko-KR")+"백만"}</td>
-      <td class="l">${fin}</td></tr>`;}).join("")).join("");}
+      <td class="l">${fin}</td>`;}
 function s5Fair(){if(S5.d&&view==="sec5")fairLoad(S5.d.sectors.flatMap(x=>x.stocks.map(c=>c.symbol)));}
 document.getElementById("s5Ord").addEventListener("click",e=>{const b=e.target.closest("button[data-o]");if(!b)return;S5.ord=b.dataset.o;document.querySelectorAll("#s5Ord button").forEach(x=>x.setAttribute("aria-pressed",x===b));s5Render();});
 document.getElementById("s5Reload").addEventListener("click",()=>s5Load(true));
