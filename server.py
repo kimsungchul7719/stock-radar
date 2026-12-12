@@ -545,6 +545,155 @@ def kr_sector(group="반도체"):
     return cached(("kr_sector", group), 1800, lambda: _group_pool(group, items, set()))
 
 
+# ───────── 섹터별상위5분석: 업종마다 거래대금 상위 후보 → 거래·실적 점수로 상위 5종목 ─────────
+def _sec5_fin(code):
+    q = _fin_rows(code, "quarter")
+
+    def col(k):
+        return q.get(k) or []
+
+    def yoy(vals):  # 최근 분기 vs 1년 전 같은 분기
+        if len(vals) >= 5 and vals[-1] is not None and vals[-5] is not None:
+            return vals[-1], vals[-5]
+        return None, None
+    ops = [v for v in col("영업이익") if v is not None]
+    op_now, op_prev = yoy(col("영업이익"))
+    s_now, s_prev = yoy(col("매출액"))
+    last = lambda k: next((v for v in reversed(col(k)) if v is not None), None)  # noqa: E731
+    return {"op4": sum(ops[-4:]) if len(ops) >= 4 else (sum(ops) if ops else None),
+            "opQ": ops[-1] if ops else None, "opNow": op_now, "opPrev": op_prev,
+            "salesNow": s_now, "salesPrev": s_prev,
+            "roe": last("ROE"), "debt": last("부채비율"), "opm": last("영업이익률")}
+
+
+def _sec5_score(c, tv_rank, n):
+    """거래(40) + 실적(60) = 100점"""
+    why, sv, sf = [], 0.0, 0.0
+    sv += 25 * (1 - tv_rank / max(n, 1))  # 업종 안 거래대금 순위
+    chg = max(-5.0, min(5.0, c.get("chgPct") or 0))
+    sv += (chg + 5) / 10 * 15  # 오늘 등락 흐름
+    if tv_rank == 0:
+        why.append("업종 거래대금 1위")
+    f = c.get("fin") or {}
+    op4, opq = f.get("op4"), f.get("opQ")
+    if op4 is not None and op4 > 0:
+        sf += 15
+    if opq is not None and opq > 0:
+        sf += 5
+    a, b = f.get("opNow"), f.get("opPrev")
+    og = None
+    if a is not None and b is not None:
+        if b > 0:
+            og = a / b - 1
+            sf += (max(-0.5, min(1.0, og)) + 0.5) / 1.5 * 15
+            if og >= 0.3:
+                why.append(f"영업이익 +{og * 100:.0f}% (전년 같은 분기 대비)")
+            elif og <= -0.3:
+                why.append(f"영업이익 {og * 100:.0f}% (전년 같은 분기 대비)")
+        elif a > 0:
+            sf += 15
+            why.append("영업이익 흑자 전환")
+    a, b = f.get("salesNow"), f.get("salesPrev")
+    sg = a / b - 1 if a is not None and b and b > 0 else None
+    if sg is not None:
+        sf += (max(-0.3, min(0.5, sg)) + 0.3) / 0.8 * 10
+        if sg >= 0.2:
+            why.append(f"매출 +{sg * 100:.0f}%")
+    roe = f.get("roe")
+    if roe is not None:
+        sf += max(0.0, min(20.0, roe)) / 20 * 10
+        if roe >= 15:
+            why.append(f"ROE {roe:.1f}%")
+    debt = None if c.get("finSec") else f.get("debt")  # 은행·보험·증권은 부채비율이 원래 높아 빼고 봄
+    if c.get("finSec"):
+        sf += 3
+    if debt is not None:
+        sf += 5 if debt < 200 else 2 if debt < 400 else 0
+        if debt >= 400:
+            why.append(f"부채비율 {debt:,.0f}% 높음")
+    if op4 is not None and op4 <= 0:
+        why.append("최근 4분기 영업적자")
+    score = round(sv + sf)
+    loss = op4 is not None and op4 <= 0
+    if not f:
+        verdict = "관망"
+    elif score >= 70 and not loss:
+        verdict = "매수 추천"
+    elif score >= 55 and not loss:
+        verdict = "관심"
+    elif loss:
+        verdict = "주의"
+    else:
+        verdict = "관망"
+    return {"score": score, "sv": round(sv), "sf": round(sf), "opG": og, "salesG": sg, "verdict": verdict, "why": why[:3]}
+
+
+# 직접 만든 테마 섹터: (이름, [(네이버 종류, 번호)], 꼭 넣을 종목코드 — 관심종목에서 직접 묶은 종목)
+SEC5_THEMES = [
+    ("양자", [("theme", 426)], ["115500", "356680", "056360", "203650", "317120", "018260", "131760", "331740"]),
+    ("AI안경", [("theme", 289)], ["053450", "418420", "452430", "190510", "085670"]),
+    ("초전도체", [("theme", 537)], ["065350", "047310", "070300", "002240"]),
+    ("AI보안", [("theme", 55)], ["263860", "042510", "456010", "192250", "488280"]),
+    ("반도체소부장", [("theme", 12), ("theme", 14), ("theme", 608)], []),
+    ("전고체배터리", [("theme", 472)], []),
+]
+
+
+def _kr_sec5(per=8):
+    ind = kr_industry()
+    mk = {r["code"]: r for r in (cached(("kr_market_rows",), 60, _kr_market_rows) or {}).get("rows", [])}
+    groups = [{**g, "kind": "industry", "key": "i%s" % g["no"]} for g in ind["rows"] if g["count"] >= 3]
+    lists = [[m["code"] for m in ms] for ms in _pool.map(lambda g: _group_members("industry", g["no"], per), groups)]
+    # 테마 섹터: 구성 종목 전체 + 직접 넣은 종목 → 등락은 구성 종목 평균, 후보는 거래대금 상위 per종목
+    jobs = sorted({it for _, items, _ in SEC5_THEMES for it in items})
+    got = dict(zip(jobs, _pool.map(lambda j: _group_members(j[0], j[1], 300), jobs)))
+    for name, items, extra in SEC5_THEMES:
+        mem = []
+        for it in items:
+            mem += [m["code"] for m in got.get(it) or []]
+        mem = [c for c in dict.fromkeys(mem + extra) if c in mk]
+        if not mem:
+            continue
+        chs = [mk[c]["chgPct"] for c in mem]
+        groups.append({"no": name, "key": "t" + name, "name": name, "kind": "theme", "chg": round(sum(chs) / len(chs), 2),
+                       "count": len(mem), "rise": sum(1 for x in chs if x > 0), "fall": sum(1 for x in chs if x < 0)})
+        lists.append(sorted(mem, key=lambda c: mk[c]["tradeValue"], reverse=True)[:per])
+    codes = sorted({c for ms in lists for c in ms if c in mk})
+
+    def fin(c):
+        try:
+            return cached(("sec5fin", c), 6 * 3600, lambda: _sec5_fin(c))
+        except Exception:  # noqa: BLE001
+            return {}
+    fins = dict(zip(codes, _pool.map(fin, codes)))
+    order = sorted(groups, key=lambda g: g["chg"], reverse=True)
+    rank = {g["key"]: i + 1 for i, g in enumerate(order)}
+    out = []
+    for g, ms in zip(groups, lists):
+        cands = []
+        ms = sorted([c for c in ms if c in mk], key=lambda c: mk[c]["tradeValue"], reverse=True)
+        for i, code in enumerate(ms):
+            r = mk[code]
+            c = {k: r[k] for k in ("code", "name", "market", "symbol", "price", "chgPct", "mcap")}
+            c["tv"] = r["tradeValue"]
+            c["fin"] = fins.get(code) or {}
+            c["finSec"] = any(k in g["name"] for k in ("은행", "증권", "보험", "금융", "카드", "창업투자"))
+            c.update(_sec5_score(c, i, len(ms)))
+            cands.append(c)
+        cands.sort(key=lambda c: c["score"], reverse=True)
+        if cands:
+            out.append({"no": g["no"], "name": IND_ALIAS.get(g["name"], g["name"]), "kind": g["kind"], "chg": g["chg"],
+                        "rank": rank[g["key"]], "count": g["count"], "rise": g["rise"], "fall": g["fall"], "stocks": cands[:5]})
+    out.sort(key=lambda s: s["rank"])
+    if not out:
+        return {"error": "섹터 분석 자료를 불러오지 못했습니다"}
+    return {"sectors": out, "total": len(order), "status": ind.get("status"), "fetchedAt": int(time.time())}
+
+
+def kr_sec5():
+    return cached(("kr_sec5",), 600, _kr_sec5)
+
+
 def _sobujang(group, n=100):
     """소부장 그룹의 테마 구성 종목을 합쳐 시가총액 상위 n종목 (cats = 세부 분류)"""
     themes = SOBUJANG.get(group)
@@ -3539,6 +3688,8 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/api/kr/screen":
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:300]
                 return self._json(kr_screen(codes))
+            if u.path == "/api/kr/sec5":  # 섹터별상위5분석
+                return self._json(kr_sec5())
             if u.path == "/api/kr/sector":
                 return self._json(kr_sector(qs.get("group", ["반도체"])[0]))
             if u.path == "/api/kr/excl":  # 메뉴 목록에서 뺄 종목코드 (화면에서 직접 고르는 추천 목록용)
