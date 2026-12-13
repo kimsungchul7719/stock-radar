@@ -863,7 +863,7 @@ def _naver_day_chg(code, day):
     """야후 일봉에 그날이 없을 때 대신 쓰는 네이버 일봉 (종가, 등락률%)"""
     try:
         raw = urllib.request.urlopen(urllib.request.Request(
-            f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count=8&requestType=0",
+            f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count=12&requestType=0",
             headers={"User-Agent": UA}), timeout=10).read().decode("euc-kr", "replace")
     except Exception:  # noqa: BLE001
         return None, None
@@ -872,6 +872,31 @@ def _naver_day_chg(code, day):
         if a == day and k > 0 and bars[k - 1][1]:
             return c, (c / bars[k - 1][1] - 1) * 100
     return None, None
+
+
+def _implied_base(r):
+    """현재가와 등락률로 되짚은 전 거래일 정규장 종가(호가 단위로 맞춤). 거래가 없거나 장 시작 전후(08~09시, 기준일이 바뀌는 때)면 None"""
+    n = dt.datetime.now(KST)
+    if n.weekday() < 5 and 475 <= n.hour * 60 + n.minute < 545:
+        return None
+    if not r or not r.get("price") or not r.get("volume") or r.get("chgPct") is None or r["chgPct"] <= -99:
+        return None
+    v = r["price"] / (1 + r["chgPct"] / 100)
+    tick = next((u for lim, u in ((2000, 1), (5000, 5), (20000, 10), (50000, 50), (200000, 100), (500000, 500)) if v < lim), 1000)
+    return float(round(v / tick) * tick)
+
+
+def _fix_prev_days(r):
+    """야후 일봉이 틀린 종목(그날 종가가 빠졌거나 분할 비율이 잘못 들어감): 1일 전 종가가 공식 전일 종가와 2% 넘게 다르면 네이버 일봉으로 바꿈"""
+    imp, d1 = _implied_base(r), r.get("d1")
+    if not imp or not d1 or abs(d1["price"] / imp - 1) <= 0.02:
+        return
+    for key in ("d7", "d6", "d5", "d4", "d3", "d2"):
+        day = r.get(key + "Date")
+        p = cached(("nv_day_chg", r["code"], day), 600, lambda: _naver_day_chg(r["code"], day)) if day else None
+        r[key] = {"price": p[0], "chgPct": p[1]} if p and p[0] else None
+    b = r.get("d2")
+    r["d1"] = {"price": imp, "chgPct": (imp / b["price"] - 1) * 100 if b else None}
 
 
 def _with_prev_days(rows):
@@ -912,6 +937,21 @@ def _with_prev_days(rows):
         a, b = got[sym(r)]
         out.append({**r, "d1": {"price": a[0], "chgPct": a[1]} if a[0] else None,
                     "d2": {"price": b[0], "chgPct": b[1]} if b[0] else None, "d1Date": d1, "d2Date": d2})
+    # 3일 전~7일 전: 위에서 받은 일봉을 그대로 쓰고, 빈 칸만 네이버 일봉으로
+    for key, day in [(f"d{n}", days[-n] if len(days) >= n else None) for n in range(3, 8)]:
+        if not day:
+            continue
+
+        def past(r, day=day):
+            p = _official_chg(sym(r), day) if _cache.get(("krx_daily", sym(r))) else (None, None)
+            return p if p[0] is not None else cached(("nv_day_chg", r["code"], day), 600, lambda: _naver_day_chg(r["code"], day)) or (None, None)
+        with ThreadPoolExecutor(max_workers=16) as ex:
+            got = list(ex.map(past, out))
+        for r, p in zip(out, got):
+            r[key] = {"price": p[0], "chgPct": p[1]} if p[0] else None
+            r[key + "Date"] = day
+    for r in out:
+        _fix_prev_days(r)
     return out
 
 
@@ -1160,14 +1200,71 @@ def _pb_peak(bars):
             "since": bars[0][0]}
 
 
+_vol6m = {}  # sym → [(YYYYMMDD, 거래량)] 6개월 (종가와 같은 응답에서 같이 저장)
+
+
 def _closes6m(sym):
     """최근 6개월 정규장 일봉 종가 [(YYYYMMDD, 종가)] — 야후 KRX 일봉"""
     try:
         raw = get_yahoo("/v8/finance/chart/" + urllib.parse.quote(sym) + "?range=6mo&interval=1d")["chart"]["result"][0]
     except Exception:  # noqa: BLE001
         return None
+    _vol6m[sym] = [(dt.datetime.fromtimestamp(t, KST).strftime("%Y%m%d"), v)
+                   for t, v in zip(raw.get("timestamp") or [], raw["indicators"]["quote"][0].get("volume") or []) if v]
     return [(dt.datetime.fromtimestamp(t, KST).strftime("%Y%m%d"), c)
             for t, c in zip(raw.get("timestamp") or [], raw["indicators"]["quote"][0].get("close") or []) if c] or None
+
+
+def _pb_vol_ratio(r):
+    """오늘 거래량 ÷ 앞 20거래일 평균. 장중에는 지난 시간만큼만 기대치로 잡아 비교(아침에 거래가 몰리는 점 반영)"""
+    day = _latest_day()
+    prev = [v for a, v in _vol6m.get(r["symbol"], []) if day and a < day][-20:]
+    if len(prev) < 10 or not r.get("volume"):
+        return None
+    n = dt.datetime.now(KST)
+    m = n.hour * 60 + n.minute
+    part = max(0.1, (m - 540) / 390) ** 0.7 if n.weekday() < 5 and 540 <= m < 930 else 1
+    return r["volume"] / (sum(prev) / len(prev) * part)
+
+
+def _pb_score(g, r, fin, fin_sec, vrank):
+    """조정받은 종목 매수 추천 점수 100 = 실적 50 + 거래량 20 + 조정 위치 20 + 단기 흐름 10. 영업적자·실적 자료 없음은 순위에서 뺌"""
+    s = _sec5_score({"fin": fin, "finSec": fin_sec}, 0, 1)
+    why = [w for w in s["why"] if not w.startswith(("업종 거래대금", "영업이익 +", "영업이익 -", "매출 ", "최근 4분기"))][:2]  # 증가율은 상자에 따로 나옴
+    earn = s["sf"] / 60 * 50
+    chg, vx = r.get("chgPct") or 0, _pb_vol_ratio(r)
+    vol = 6.0
+    if vx is not None:
+        if chg >= 0:
+            vol = max(0.0, min(1.0, (vx - 0.5) / 1.5)) * 14
+            if vx >= 1.5:
+                why.append(f"거래량 실린 상승({vx:.1f}배)")
+        else:
+            vol = 10 - max(0.0, min(1.0, (vx - 0.7) / 0.8)) * 10
+            if vx >= 1.5:
+                why.append(f"⚠ 거래량 실린 하락({vx:.1f}배)")
+            elif vx <= 0.7:
+                why.append(f"매도 물량 줄어듦({vx:.1f}배)")
+    vol += 6 * max(0.0, 1 - (vrank - 1) / 300) if vrank else 0
+    d = -g["peakDrop"]  # 3개월 최고 종가 대비 내린 %
+    pos = d * 2 if d < 10 else 20 if d <= 35 else max(0.0, 20 - (d - 35) * 0.8)
+    if d > 50:
+        why.append(f"⚠ 3개월 고점 대비 -{d:.0f}% (추세 무너짐)")
+    flow = (5 if chg > 0 else 0) + (5 - min(5, g["downDays"]))
+    loss = fin.get("op4") is not None and fin["op4"] <= 0
+    score = round(earn + vol + pos + flow)
+    none = fin.get("op4") is None
+    return {"score": score, "parts": [round(earn), round(vol), round(pos), round(flow)], "vx": round(vx, 2) if vx is not None else None,
+            "out": "영업적자" if loss else "실적 자료 없음" if none else None,
+            "verdict": "주의" if loss else "관망" if none else "매수 추천" if score >= 70 else "관심" if score >= 55 else "관망",
+            "why": why, "opG": s["opG"], "salesG": s["salesG"], "op4": fin.get("op4")}
+
+
+def _pb_fin(code):
+    try:
+        return cached(("sec5fin", code), 6 * 3600, lambda: _sec5_fin(code)) or {}
+    except Exception:  # noqa: BLE001
+        return {}
 
 
 def _months_ago(day, m):
@@ -1239,6 +1336,17 @@ def kr_pullback(market="all", n=50, syms=None):
         today, live = now.strftime("%Y%m%d"), now.weekday() < 5 and now.hour * 60 + now.minute >= 540
         with ThreadPoolExecutor(max_workers=16) as ex:
             got = list(ex.map(lambda r: _pb_one(r, today, live), pool["rows"]))
+            fins = dict(zip([r["code"] for r in pool["rows"]], ex.map(_pb_fin, [r["code"] for r in pool["rows"]])))
+        # 거래량과 전체 시장(코스피+코스닥) 거래량 순위
+        mk = (cached(("kr_market_rows",), 60, _kr_market_rows) or {}).get("rows") or []
+        vrank = {r["code"]: i + 1 for i, r in enumerate(sorted((r for r in mk if r["volume"] > 0), key=lambda r: r["volume"], reverse=True))}
+        ind, src = kr_ind_map(), {r["code"]: r for r in pool["rows"]}
+        for g in got:
+            if not g:
+                continue
+            c = g["code"]
+            fs = any(k in (ind.get(c) or "") for k in ("은행", "증권", "보험", "금융", "카드", "창업투자"))
+            g.update(ind=ind.get(c), volume=src[c]["volume"], vrank=vrank.get(c), vtotal=len(vrank), buy=_pb_score(g, src[c], fins.get(c) or {}, fs, vrank.get(c)))
         rows = sorted([g for g in got if g], key=lambda g: g["peakDrop"])
         return {"rows": rows, "pool": len(pool["rows"]), "fetchedAt": int(time.time())}
     if syms:
@@ -1712,6 +1820,16 @@ def _spark_base(code, day):
     return None
 
 
+def _spark_base_ok(code, day):
+    """그래프 기준선(전일 종가): 일봉 값이 없거나(신규상장) 공식 등락률과 2% 넘게 어긋나면 등락률에서 되짚은 값을 씀"""
+    base = _spark_base(code, day)
+    if day != _latest_day():
+        return base
+    d = cached(("kr_market_rows",), 60, _kr_market_rows) or {}
+    imp = _implied_base(next((r for r in d.get("rows") or [] if r["code"] == code), None))
+    return imp if imp and (not base or abs(base / imp - 1) > 0.02) else base
+
+
 def _spark_one(code):
     """오늘(장 전·주말이면 마지막 거래일) 하루 가격 흐름 [epoch, 가격] — 아침 NXT 표본 + 네이버 1분봉(09:00~20:00)"""
     now = dt.datetime.now(KST)
@@ -1742,7 +1860,7 @@ def _spark_one(code):
             if len(pts) > 240:  # 그림용으로 줄임 (처음·끝은 그대로)
                 step = len(pts) / 240
                 pts = [pts[int(i * step)] for i in range(240)] + [pts[-1]]
-            return {"day": day, "open": pts[0][1], "base": _spark_base(code, day), "pts": pts}
+            return {"day": day, "open": pts[0][1], "base": _spark_base_ok(code, day), "pts": pts}
         if back == 0 and now.hour * 60 + now.minute >= 480:
             continue
     return None
@@ -1752,8 +1870,11 @@ def kr_spark(codes):
     _spark_codes.update(codes[:60])
     out = {}
     live = _nxt_session_now() or _krx_open_now()
-    for c in codes:
-        r = cached(("spark", c), 25 if live else 600, lambda c=c: _spark_one(c))
+    if not codes:
+        return {"rows": out}
+    with ThreadPoolExecutor(max_workers=8) as ex:  # 한 종목씩 받으면 40종목에 5초 넘게 걸림
+        got = list(ex.map(lambda c: cached(("spark", c), 25 if live else 600, lambda: _spark_one(c)), codes))
+    for c, r in zip(codes, got):
         if r:
             out[c] = r
     return {"rows": out}
@@ -2192,6 +2313,7 @@ def _carry():
         why += f" · 엔화 5일 {abs(y5):.1f}% 약세 (청산 압력 약함)"
     out["risk"] = risk
     out["bond"] = _bond_view(S["us10"], out)
+    out["ratefx"] = _rate_fx(out)
     out["verdict"] = "악재" if risk >= 2 else "주의" if risk >= 1 else "호재" if risk <= -2 else "중립"
     out["why"] = why
     return out
@@ -2235,6 +2357,60 @@ def _bond_view(us10h, carry):
         risk = max(risk, 0) if risk < 1 else risk
     return {"us10": us, "kr10": kr, "kr3": kr3, "risk": risk,
             "verdict": "악재" if risk >= 2 else "주의" if risk >= 1 else "호재" if risk <= -2 else "중립", "why": why}
+
+
+# ───────── 미국 기준금리·미 10년물·원/달러 환율의 관계 (판정은 화면의 rateFx 에서) ─────────
+def _policy(path):
+    """가장 최근 기준금리 결정 → {now, chg(bp), ts}"""
+    try:
+        item = next(x for x in ECON if x[0] == path)
+        rows = [r for r in _econ_page(item) if r["ts"] <= time.time() and r["actual"]]
+        r = max(rows, key=lambda x: x["ts"], default=None)
+        if not r:
+            return None
+        a, b = num(r["actual"]), num(r["prev"]) if r["prev"] else None
+        return {"now": a, "chg": round((a - b) * 100) if b is not None else None, "ts": r["ts"]}
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _frgn_days(n=5):
+    """코스피 최근 n거래일 외국인 순매수(억원)와 지수 등락률 — 외국인 이탈 신호용. 하나라도 빠지면 합계가 틀리므로 None"""
+    ref = "https://m.stock.naver.com/"
+    try:
+        days = get_json(f"https://m.stock.naver.com/api/index/KOSPI/price?pageSize={n}&page=1", ref) or []
+        out = []
+        for x in reversed(days[:n]):
+            d = x["localTradedAt"][:10].replace("-", "")
+            t = get_json(f"https://m.stock.naver.com/api/index/KOSPI/trend?bizdate={d}", ref) or {}
+            if t.get("bizdate") != d or not t.get("foreignValue"):
+                return None
+            pct = abs(num(x.get("fluctuationsRatio")))
+            down = (x.get("compareToPreviousPrice") or {}).get("name") in ("FALLING", "LOWER_LIMIT")
+            out.append({"d": d, "v": num(t["foreignValue"]), "chg": -pct if down else pct})
+        return out if len(out) == n else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _rate_fx(carry):
+    def pct(sym):
+        try:
+            b = [x[4] for x in (fetch_chart(sym, "3mo").get("bars") or [])]
+        except Exception:  # noqa: BLE001
+            return None
+        if len(b) < 6:
+            return None
+        return {"now": round(b[-1], 2), "d5": round((b[-1] / b[-6] - 1) * 100, 2),
+                "d20": round((b[-1] / b[max(0, len(b) - 21)] - 1) * 100, 2)}
+    out = {"krw": pct("KRW=X"), "dxy": pct("DX-Y.NYB"),
+           "fed": _policy("united-states/interest-rate"), "bok": _policy("south-korea/interest-rate"),
+           "flow": _frgn_days()}
+    bond = carry.get("bond") or {}
+    us, kr = bond.get("us10"), bond.get("kr10")
+    if us and kr:  # 미국 − 한국 10년물. 벌어지면 돈이 달러로 가기 쉬워 원화 약세 압력
+        out["gap"], out["gapD5"] = round(us["now"] - kr["now"], 2), round(us["d5"] - kr["d5"], 1)
+    return out
 
 
 def kr_carry():
