@@ -357,7 +357,7 @@ def _kr_excl():
 EXCL_PATHS = {"/api/kr/finder", "/api/kr/chg100", "/api/kr/foreign-rank", "/api/kr/frgn-top", "/api/kr/nxtclose",
               "/api/kr/nxtrank", "/api/kr/sor", "/api/kr/spikes", "/api/kr/sobujang", "/api/kr/sector",
               "/api/kr/industry-volume", "/api/kr/trade-top", "/api/kr/volume-top", "/api/kr/chg-top",
-              "/api/kr/candle-pool", "/api/kr/candle50", "/api/kr/pullback"}
+              "/api/kr/candle-pool", "/api/kr/candle50", "/api/kr/pullback", "/api/kr/long-pick"}
 
 
 DAY_PATHS = {"/api/kr/trade-top", "/api/kr/volume-top", "/api/kr/chg-top", "/api/kr/watch-rank",
@@ -1352,6 +1352,132 @@ def kr_pullback(market="all", n=50, syms=None):
     if syms:
         n = 300
     return cached(("kr_pullback", market, tuple(sorted(syms or []))), 90, load) or {"error": "자료를 불러오지 못했습니다"}
+
+
+# ───────── 장기보유 추천 (조정받은 종목 + 미래산업·정책) ─────────
+# 분야: 키 → (이름, 점수 25점 만점, 근거). 점수는 정부 2027년 예산안(2026-09-01 의결)·국민성장펀드 비중과 산업 성장성을 보고 직접 정한 값 — 정책이 바뀌면 여기만 고치면 됨
+LONG_FIELD = {
+    "semi": ("반도체", 25, "2027년 예산안 K-반도체 지원 1.3조→3.4조원, 국민성장펀드 핵심 투자 분야"),
+    "ai": ("AI·데이터센터", 25, "2027년 예산안 AI 모델·서비스 12.2조원, 3대 메가프로젝트에 AI 데이터센터 포함"),
+    "robot": ("로봇·피지컬 AI", 25, "2027년 예산안 피지컬 AI 3.1조원, 3대 메가프로젝트"),
+    "grid": ("전력망·전력기기", 23, "2027년 에너지 대전환 예산 4.2조→6.6조원, AI 데이터센터 전력 수요"),
+    "nuke": ("원전", 21, "정부가 반도체 다음으로 키우는 산업에 원자력 포함, 전력 수요 증가"),
+    "defense": ("방산·우주항공", 21, "2027년 국방·K-방산 연구개발 5조원, 우주항공 육성"),
+    "bio": ("바이오", 20, "국민성장펀드 바이오·백신 11.6조원, 고령화 수요"),
+    "renew": ("태양광·재생에너지", 19, "에너지 대전환 예산 확대 대상"),
+    "battery": ("2차전지·ESS", 18, "송전단 ESS 구축 5,724억원, 전기차·전력저장 수요"),
+    "security": ("보안·양자", 18, "AI 확산으로 보안 수요 증가 (직접 지원 예산은 확인 못 함)"),
+    "ship": ("조선", 17, "친환경·LNG선 교체 수요 (2027년 직접 지원 예산은 확인 못 함)"),
+    "car": ("미래차", 16, "국민성장펀드 모빌리티 15.4조원"),
+    "net": ("차세대 통신", 15, "AI 데이터 통신량 증가 (직접 지원 예산은 확인 못 함)"),
+}
+# 업종만으로 분야가 정해지는 것 (소프트웨어·제약·자동차부품처럼 회사마다 사업이 다른 업종은 아래 종목 목록으로만 정함)
+LONG_IND = {"반도체": "semi", "반도체와반도체장비": "semi", "전기장비": "grid", "조선": "ship", "우주항공과국방": "defense", "생물공학": "bio",
+            "생명과학도구및서비스": "bio", "건강관리기술": "bio", "자동차": "car", "통신장비": "net"}
+# 업종과 실제 사업이 다른 종목 (None = 미래산업에 넣지 않음)
+LONG_CODE = {c: k for k, cs in {
+    "semi": "009150 353200 222800 007810 011070 000150 356860 007660 195870 098460 004710 033240 011790",
+    "ai": "035420 035720 017670 018260 064400 030200 443670 304100 420610 486990",
+    "robot": "388720 277810 454910 108490 090710 319400 058610 389500 437730 322180 0035S0 190510 125490 307950 448900 160190 098460 017800 126640 468670 264850",
+    "grid": "015760 006260 001440 000500 103590 033100 062040 298040 267260 010120 024840 001820",
+    "nuke": "034020 052690 051600 000720 047040 083650 105840 100840",
+    "defense": "003570 064960 103140 368770 347700 189300 099320 211270",
+    "bio": "207940 068270 128940 000100 069620 326030 302440 328130 310210",
+    "renew": "010060 322000 011930 086390 475150 009830 389260 112610 100090",
+    "battery": "373220 006400 086520 247540 003670 051910 066970 078600 005070 121600 348370 361610 093370 457190 178320",
+    "security": "263860 053800 150900 430690 042510 446840 356680 115500 056360 203650 317120 131760 331740 456010 192250 488280 041460 053300 489790",
+    "car": "012330 204320 005850",
+    "net": "010170 032640",
+}.items() for c in cs.split()}
+for _n, _a, _cs, *_ in SEC5_THEMES:  # 섹터별상위5분석의 로봇·로봇부품 종목
+    if _n in ("로봇", "로봇부품"):
+        for _c in _cs:
+            LONG_CODE.setdefault(_c, "robot")
+
+
+def _long_field(code, ind):
+    if code in LONG_CODE:
+        return LONG_CODE[code]
+    return LONG_IND.get(ind or "")
+
+
+def _long_outlook(sym):
+    """증권사 전망: 올해 예상 영업이익 증가율(작년 실적 대비)과 평균 목표가"""
+    def load():
+        j = get_json(f"https://m.stock.naver.com/api/stock/{sym[:6]}/finance/annual", "https://m.stock.naver.com/")
+        fi = (j or {}).get("financeInfo") or {}
+        ks = fi.get("trTitleList") or []
+        row = next((r for r in fi.get("rowList") or [] if r.get("title") == "영업이익"), {}).get("columns") or {}
+
+        def val(k):
+            try:
+                return float(str((row.get(k) or {}).get("value")).replace(",", ""))
+            except ValueError:
+                return None
+        est = [(k["key"], val(k["key"])) for k in ks if k.get("isConsensus") == "Y"]
+        act = [(k["key"], val(k["key"])) for k in ks if k.get("isConsensus") != "Y"]
+        e, a = (est or [(None, None)])[0], (act or [(None, None)])[-1]
+        return {"year": (e[0] or "")[:4], "est": e[1], "prev": a[1], "ops": [v for _, v in act if v is not None][-3:]}
+    try:
+        o = cached(("longout", sym), 6 * 3600, load) or {}
+    except Exception:  # noqa: BLE001
+        o = {}
+    return {**o, "target": (fund(sym) or {}).get("target")}
+
+
+def _long_score(g, out):
+    """장기보유 점수 100 = 실적 30(최근 20·3년 꾸준함 10) + 미래산업·정책 25 + 전망 20 + 조정 15 + 거래량 10"""
+    f = LONG_FIELD[g["field"]]
+    ops = out.get("ops") or []
+    plus = sum(1 for v in ops if v > 0)
+    keep = plus * 2.5 + (2.5 if len(ops) >= 2 and ops[-1] > ops[0] > 0 else 0)  # 흑자 해마다 2.5점 + 흑자를 지키며 늘었으면 2.5점
+    fin = g["buy"]["parts"][0] / 50 * 20 + keep
+    cl = lambda v, a, b: max(0.0, min(1.0, (v - a) / (b - a)))  # noqa: E731
+    grow = up = None
+    e, p = out.get("est"), out.get("prev")
+    if e is not None and p is not None:
+        grow = e / p - 1 if p > 0 else (9.99 if e > 0 else -1.0)
+    if out.get("target") and g["price"]:
+        up = out["target"] / g["price"] - 1
+    look = (3 if grow is None else cl(grow, -0.1, 1.2) * 10) + (3 if up is None else cl(up, 0, 1.2) * 10)  # 전망 자료가 없으면 각각 3점만
+    d = -g["peakDrop"]
+    adj = cl(d, 5, 35) * 15 if d <= 45 else max(5.0, 15 - (d - 45) * 0.5)
+    vol = (6 * max(0.0, 1 - (g["vrank"] - 1) / 500) if g.get("vrank") else 0) + cl(g["buy"]["vx"] if g["buy"]["vx"] is not None else 0.5, 0.4, 1.2) * 4
+    parts = [round(fin), f[1], round(look), round(adj), round(vol)]
+    cut = 10 if ops and plus < 2 else 0  # 3년 중 흑자가 한 해뿐이면 10점 깎음 (한 해도 없으면 순위에서 뺌)
+    return {"score": sum(parts) - cut, "cut": cut, "parts": parts, "grow": grow, "up": up, "plus": plus, "years": len(ops), "target": out.get("target"), "year": out.get("year")}
+
+
+def kr_long_pick(syms=None):
+    """장기보유 추천: 조정받은종목순위(거래대금 상위 200 또는 관심종목)에서 흑자·미래산업·3개월 고점 대비 10% 이상 조정된 종목만 점수 순으로"""
+    def load():
+        d = kr_pullback("all", syms=syms)
+        if d.get("error"):
+            return d
+        rows, drop = [], []
+        for g in d["rows"]:
+            b, fl = g["buy"], _long_field(g["code"], g.get("ind"))
+            why = ("우선주 (보통주로 봄)" if not g["code"].endswith("0") and g["name"].rstrip("B").endswith("우") else
+                   "미래산업·정책 분야 아님" if not fl else b["out"] if b["out"] else
+                   "최근 분기 영업적자" if (_pb_fin(g["code"]).get("opQ") or 0) <= 0 else
+                   f"조정이 작음 (3개월 고점 대비 {g['peakDrop']:.1f}%)" if g["peakDrop"] > -10 else
+                   "거래대금 30억 미만" if g["tradeValue"] < 3000 else None)
+            if why:
+                drop.append({"symbol": g["symbol"], "name": g["name"], "why": why})
+            else:
+                rows.append({**g, "field": fl})
+        with ThreadPoolExecutor(max_workers=12) as ex:
+            outs = list(ex.map(lambda g: _long_outlook(g["symbol"]), rows))
+        for g, o in zip(rows, outs):
+            f = LONG_FIELD[g["field"]]
+            g.update(long=_long_score(g, o), fieldName=f[0], fieldWhy=f[2])
+            g.pop("ago", None)
+        for g in [g for g in rows if g["long"]["years"] and not g["long"]["plus"]]:
+            rows.remove(g)
+            drop.append({"symbol": g["symbol"], "name": g["name"], "why": "최근 3년 모두 영업적자"})
+        rows.sort(key=lambda g: (-g["long"]["score"], g["peakDrop"]))
+        return {"rows": rows, "drop": drop, "pool": d["pool"], "fetchedAt": int(time.time())}
+    return cached(("kr_long", tuple(sorted(syms or []))), 120, load) or {"error": "자료를 불러오지 못했습니다"}
 
 
 def _low3m(sym):
@@ -3932,6 +4058,9 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/api/kr/pullback":  # 조정받은종목순위 (최근 5거래일 고점 대비 하락)
                 syms = [x for x in qs.get("syms", [""])[0].split(",") if re.match(r"^[0-9A-Z]{6}\.(KS|KQ)$", x)][:300]
                 return self._json(kr_pullback(qs.get("market", ["all"])[0], syms=syms or None))
+            if u.path == "/api/kr/long-pick":  # 장기보유 추천
+                syms = [x for x in qs.get("syms", [""])[0].split(",") if re.match(r"^[0-9A-Z]{6}\.(KS|KQ)$", x)][:300]
+                return self._json(kr_long_pick(syms or None))
             if u.path == "/api/kr/leaders":  # 최근 5거래일 시장 주도주 (거래대금 상위30 중 +2% 출현 횟수)
                 return self._json(kr_leaders())
             if u.path == "/api/kr/candle50":  # 정규장 캔들순위50

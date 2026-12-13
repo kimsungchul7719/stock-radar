@@ -268,6 +268,7 @@ tbody tr.click:hover{background:var(--sunk)}
 .wqbar{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 0}.wqbar button{padding:7px 13px;border:1.5px solid var(--teal);border-radius:9px;background:var(--card);color:var(--teal-2);font-size:13px;font-weight:700;cursor:pointer}.wqbar button[aria-pressed="true"]{background:var(--teal);color:#fff}
 #wqPanel{margin:10px 16px 4px;padding:12px;border:1.5px solid var(--teal);border-radius:12px;background:var(--card)}#wqPanel .wqh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}#wqPanel .wqh .perbar{margin:0}#wqPanel .tw{max-height:460px;overflow:auto}#wqPanel .wqx{margin-left:auto}#wqPanel tr[data-wqgo]{cursor:pointer}
 .pbsort{padding:7px 14px;border:1.5px solid #dc2626;border-radius:9px;background:var(--card);color:#dc2626;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.pbsort[aria-pressed="true"]{background:#dc2626;color:#fff}
+.lptab td{vertical-align:top}.lpsc .lparts{min-width:190px}.lpwhy{min-width:300px;white-space:normal}.lpwhy ul{margin:0;padding-left:16px;font-size:12.5px;line-height:1.65}.lprisk{color:#b45309}#lpField{display:flex;flex-wrap:wrap;gap:6px}
 .pbbf{margin:3px 0}.pbbf .bf2{margin-left:0}
 .pbsec{display:inline-block;margin:2px 0;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:18px;background:#eef2f7;color:#475569;white-space:nowrap}.pbsec.mine{background:#e6f6f2;color:#0f766e}
 .pbdrop{display:flex;align-items:center;gap:6px;justify-content:flex-start}.nrtab th{white-space:normal;max-width:120px}.pbbar{height:8px;border-radius:4px;background:#2563eb;opacity:.75}.pbbar.up{background:#dc2626}
@@ -922,7 +923,7 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
   </div>
   <div class="row2e">
     <div class="card"><div class="ch"><h2>고점·과열 경고</h2><span class="sub">보유자라면 분할 매도를 검토할 종목</span></div><div class="cb" id="dashSell"><div class="skel">분석 중…</div></div></div>
-    <div class="card"><div class="ch"><h2>장기보유 TOP 5</h2><span class="sub">10년 성장·꾸준함·가치 기준</span><button class="btn ghost sm" data-go="long">전체 보기</button></div><div class="cb tw" id="dashLong"><div class="skel">분석 중…</div></div></div>
+    <div class="card"><div class="ch"><h2>장기보유 TOP 5</h2><span class="sub" id="dashLongSub">10년 성장·꾸준함·가치 기준</span><button class="btn ghost sm" data-go="long">전체 보기</button></div><div class="cb tw" id="dashLong"><div class="skel">분석 중…</div></div></div>
   </div>
   <div class="row2e">
     <div class="card"><div class="ch"><h2>최근 알림</h2><span class="sub">관심종목 신호 변화</span><button class="btn ghost sm" data-go="watch">관심종목</button></div><div class="cb log" id="dashLog"></div></div>
@@ -1261,8 +1262,9 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
 <!-- ═════ 장기보유 추천 ═════ -->
 <section data-view="long" class="content" style="padding:0" hidden>
   <div class="card"><div class="ch"><h2 id="longTitle">장기보유 추천</h2><span class="sub" id="longSub"></span>
-    <div class="seg" id="longFilter"><button data-f="all" aria-pressed="true">전체</button><button data-f="growth" aria-pressed="false">성장주</button><button data-f="div" aria-pressed="false">배당·가치</button><button data-f="etf" aria-pressed="false">ETF</button></div></div>
-    <div class="cb"><p class="note">3년 이상 묻어둘 종목을 고릅니다. 10년치 월봉으로 <b>성장성</b>(연평균 상승률), <b>꾸준함</b>(추세가 얼마나 고르게 올랐는지), <b>하락 방어</b>(최대 낙폭), <b>가치</b>(PER·배당·애널리스트 목표가), <b>매수 타이밍</b>(10개월선 대비 위치)을 100점 만점으로 매깁니다. 한 번에 사지 말고 3회에 나눠 사는 적립식 계획을 함께 보여줍니다.</p></div>
+    <div class="seg" id="longFilter" hidden><button data-f="all" aria-pressed="true">전체</button><button data-f="growth" aria-pressed="false">성장주</button><button data-f="div" aria-pressed="false">배당·가치</button><button data-f="etf" aria-pressed="false">ETF</button></div>
+    <div class="seg" id="lpUni" role="group" aria-label="종목군"><button data-lu="all">전체종목</button><button data-lu="watch">관심종목</button></div><button class="btn ghost sm" id="lpReload">새로 고침</button></div>
+    <div class="cb"><p class="note" id="longNoteUS" hidden>3년 이상 묻어둘 종목을 고릅니다. 10년치 월봉으로 <b>성장성</b>(연평균 상승률), <b>꾸준함</b>(추세가 얼마나 고르게 올랐는지), <b>하락 방어</b>(최대 낙폭), <b>가치</b>(PER·배당·애널리스트 목표가), <b>매수 타이밍</b>(10개월선 대비 위치)을 100점 만점으로 매깁니다. 한 번에 사지 말고 3회에 나눠 사는 적립식 계획을 함께 보여줍니다.</p><div id="lpBox"><p class="note" style="margin:0 0 10px"><b>조정받은종목순위</b>의 종목 가운데 <b>3개월 최고가보다 10% 이상 내렸고, 흑자이며, 정부가 밀거나 앞으로 커질 산업</b>에 속한 종목만 골라 100점으로 순위를 매깁니다. <b>실적 30</b>(최근 실적 20·3년 꾸준함 10) · <b>미래산업·정책 25</b> · <b>전망 20</b>(올해 예상 이익 증가율·증권사 목표가) · <b>조정 15</b> · <b>거래량 10</b>. 3년 중 흑자가 한 해뿐이면 10점을 깎고, 한 해도 없으면 뺍니다. 75점 이상 <b>장기보유 추천</b>, 65점 이상 <b>관심</b>. 규칙으로 고른 참고 목록이며, 과거 수익률로 검증한 점수가 아닙니다.</p><div class="chips" id="lpField" role="group" aria-label="산업 분야"></div><p class="sub" id="lpStat" style="margin:8px 0"></p><div id="lpBody"></div></div></div>
   </div>
   <div class="rgrid" id="longGrid"></div>
 </section>
@@ -2025,7 +2027,10 @@ function renderDash(){
   renderSbj();
   document.getElementById("dashLog").innerHTML=logHtml(6);
   const LT=longList(m,"all").slice(0,5);
-  document.getElementById("dashLong").innerHTML=LT.length?`<table><thead><tr><th class="l">#</th><th class="l">종목</th><th>점수</th><th>연평균</th><th>최대낙폭</th><th>1회차 매수</th></tr></thead><tbody>${LT.map((x,i)=>`<tr class="click" data-an10="${x.symbol}"><td class="l rk">${i+1}</td><td class="l">${nameCell(x.symbol,x)}</td><td><span class="lg ${x.grade[0]}" style="margin:0">${x.total}점</span></td><td class="num ${cls(x.cagr)}">${fmtPct(x.cagr)}</td><td class="num down">${fmtPct(x.mdd)}</td><td class="num" style="color:var(--teal-2);font-weight:600">${fmtP(x.plan.b1,x.symbol)}</td></tr>`).join("")}</tbody></table>`:`<div class="skel">${longState[m].busy?"10년치 분석 중…":"잠시 후 표시됩니다"}</div>`;
+  document.getElementById("dashLongSub").textContent=m==="KR"?"조정·실적·전망·미래산업 기준":"10년 성장·꾸준함·가치 기준";
+  if(m==="KR"){const R=lpRows().slice(0,5);if(!LP.all.d&&!LP.busy&&!LP.err)setTimeout(()=>lpLoad("all"),0);
+    document.getElementById("dashLong").innerHTML=R.length?`<table><thead><tr><th class="l">#</th><th class="l">종목</th><th>점수</th><th class="l">분야</th><th>3개월 고점 대비</th><th>현재가</th></tr></thead><tbody>${R.map((x,i)=>`<tr class="click" data-an="${x.symbol}"><td class="l rk">${i+1}</td><td class="l">${nameCell(x.symbol,x)}</td><td><span class="lg ${lpGrade(x.long.score)[0]}" style="margin:0">${x.long.score}점</span></td><td class="l">${esc(x.fieldName)}</td><td class="num down">${x.peakDrop.toFixed(1)}%</td><td class="num">${fmtP(x.price,x.symbol)}</td></tr>`).join("")}</tbody></table>`:`<div class="skel">${LP.err?"불러오지 못했습니다":"분석 중…"}</div>`;}
+  else document.getElementById("dashLong").innerHTML=LT.length?`<table><thead><tr><th class="l">#</th><th class="l">종목</th><th>점수</th><th>연평균</th><th>최대낙폭</th><th>1회차 매수</th></tr></thead><tbody>${LT.map((x,i)=>`<tr class="click" data-an10="${x.symbol}"><td class="l rk">${i+1}</td><td class="l">${nameCell(x.symbol,x)}</td><td><span class="lg ${x.grade[0]}" style="margin:0">${x.total}점</span></td><td class="num ${cls(x.cagr)}">${fmtPct(x.cagr)}</td><td class="num down">${fmtPct(x.mdd)}</td><td class="num" style="color:var(--teal-2);font-weight:600">${fmtP(x.plan.b1,x.symbol)}</td></tr>`).join("")}</tbody></table>`:`<div class="skel">${longState[m].busy?"10년치 분석 중…":"잠시 후 표시됩니다"}</div>`;
 }
 const fmtDate=s=>s?`${s.slice(4,6)}/${s.slice(6,8)}`:"";
 
@@ -2760,7 +2765,7 @@ function lightsOf(s){
   if(bOK)b.push(`최근 3일 악재 뉴스·공시 ${bn.length}건`);
   return {g,b};
 }
-function paintLights(){document.querySelectorAll("#watchBody .bf2,#wqPanel .bf2,#pbBody .bf2").forEach(el=>{const [gb,bb]=el.querySelectorAll("button"),s=gb.dataset.brief,L=lightsOf(s);
+function paintLights(){document.querySelectorAll("#watchBody .bf2,#wqPanel .bf2,#pbBody .bf2,#lpBody .bf2").forEach(el=>{const [gb,bb]=el.querySelectorAll("button"),s=gb.dataset.brief,L=lightsOf(s);
   gb.classList.toggle("lit-g",L.g.length>0);bb.classList.toggle("lit-b",L.b.length>0);
   gb.title=L.g.length?"호재 켜짐: "+L.g.join(" · "):"눌러서 특징·호재·악재 요약 보기";bb.title=L.b.length?"악재 켜짐: "+L.b.join(" · "):"눌러서 특징·호재·악재 요약 보기";
   gb.setAttribute("aria-label",`${nameOf(s)} 호재${L.g.length?" (켜짐)":""}`);bb.setAttribute("aria-label",`${nameOf(s)} 악재${L.b.length?" (켜짐)":""}`);});}
@@ -4883,6 +4888,8 @@ async function localAnswer(q){
   }
   if(/장기|오래\s*(들|보유|갖)|노후|적립|묻어|연금|평생|10년/.test(q)){
     const m=pq.mk||(pq.stocks[0]?(isKR(pq.stocks[0])?"KR":"US"):market);
+    if(m==="KR"&&!pq.stocks.length&&!/배당|가치|저평가|etf/i.test(q)){if(!LP.all.d){lpLoad("all");return {html:"<p>장기보유 순위를 계산하기 시작했습니다. 20초쯤 뒤에 다시 물어보세요.</p>",cards:[]};}
+      const R=lpRows().slice(0,Math.min(pq.n,10));return {html:`<p>국내 장기보유 추천 상위 ${R.length}종목입니다. 많이 조정받은 흑자 종목 중 실적·전망·미래산업·거래량으로 매긴 순위입니다.</p>${R.map((x,i)=>`<p>${i+1}. <b>${esc(x.name)}</b> ${x.long.score}점 · ${esc(x.fieldName)} · 3개월 고점 대비 ${x.peakDrop.toFixed(1)}%</p>`).join("")}`,cards:[]};}
     if(!Object.keys(LONG[m]).length){longScan(m);return {html:"<p>장기보유 분석(10년치 주가·가치 지표)을 시작했습니다. 20~30초 뒤에 다시 물어보세요.</p>",cards:[]};}
     let L=longList(m,/배당/.test(q)?"dividend":/가치|저평가/.test(q)?"div":/etf/i.test(q)?"etf":/성장/.test(q)?"growth":"all");
     if(pq.stocks.length){const hit=pq.stocks.map(s=>LONG[m][s]).filter(Boolean);if(hit.length)L=hit;}
@@ -5223,8 +5230,42 @@ function longCard(x,i){
     <div class="acts"><button class="btn ghost sm" data-addw="${s}" ${inW?"disabled":""}>${inW?"관심종목에 있음":"＋ 관심 추가"}</button><button class="btn sm" data-an10="${s}">10년 차트</button></div>
   </article>`;
 }
+/* 국내 장기보유 추천: 조정받은종목 중 흑자·미래산업·정책 분야 종목 순위 (계산은 서버 kr_long_pick) */
+const LP={uni:store.get("lpUni","all")==="watch"?"watch":"all",field:"",all:{d:null,at:0,key:""},watch:{d:null,at:0,key:""},busy:"",err:""};
+const lpGrade=s=>s>=75?["core","장기보유 추천"]:s>=65?["good","관심"]:["watch","지켜보기"];
+const lpRows=()=>((LP.all.d&&LP.all.d.rows)||[]);
+async function lpLoad(u=LP.uni,force){const T=LP[u],S=u==="watch"?krWatch().slice().sort():[],key=S.join(",");if(LP.busy)return;if(u==="watch"&&!S.length){T.d={rows:[],drop:[],pool:0};return lpRender();}
+  if(!force&&T.d&&T.key===key&&Date.now()-T.at<300000)return lpRender();
+  LP.busy=u;LP.err="";if(T.key!==key)T.d=null;lpRender();
+  try{const d=await api("/api/kr/long-pick"+(S.length?"?syms="+S.join(","):""));if(d.error)throw new Error(d.error);T.d=d;T.at=Date.now();T.key=key;for(const r of d.rows)NAMES[r.symbol]=NAMES[r.symbol]||r.name;}catch(e){LP.err=e.message||String(e);}
+  LP.busy="";if(view==="long"&&LP.uni!==u)return lpLoad();lpRender();if(view==="dash")renderDash();}
+function lpRender(){const B=document.getElementById("lpBody");if(!B||market!=="KR")return;
+  document.querySelectorAll("#lpUni button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lu===LP.uni));
+  const T=LP[LP.uni],d=T.d,HN=LP.uni==="all"?"전체종목(거래대금 상위)":"국내 관심종목",ST=document.getElementById("lpStat"),FB=document.getElementById("lpField");
+  if(!d){FB.innerHTML="";ST.textContent="";B.innerHTML=`<div class="empty">${LP.err?"불러오지 못했습니다: "+esc(LP.err):"조정·실적·전망 자료를 모으는 중… (처음엔 10~20초 걸립니다)"}</div>`;return;}
+  const A=d.rows.map((r,i)=>({...r,n:i+1})),cnt={};for(const r of A)cnt[r.fieldName]=(cnt[r.fieldName]||0)+1;if(LP.field&&!cnt[LP.field])LP.field="";
+  FB.innerHTML=[["","전체 분야",A.length],...Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[k,k,n])].map(([k,n,c])=>`<button type="button" class="chip" data-lf="${esc(k)}" aria-pressed="${k===LP.field}">${esc(n)} ${c}</button>`).join("");
+  const R=LP.field?A.filter(r=>r.fieldName===LP.field):LP.uni==="all"?A.slice(0,30):A,X=exitSig(mktCtx()),pc=v=>v==null?"-":v>=9.99?"10배 이상":(v>0?"+":"")+(v*100).toFixed(0)+"%";
+  ST.textContent=`${new Date(T.at||Date.now()).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} 기준 · ${HN} ${d.pool}종목 중 조건에 맞는 ${A.length}종목${R.length<A.length?` · ${LP.field?LP.field+" ":"상위 "}${R.length}종목 표시`:""}${LP.busy?" · 새로 받는 중…":""}${LP.err?" · 새로 받지 못함: "+LP.err:""}`;
+  const bar=(l,v,m)=>`<div class="lp"><span>${l}</span><span class="meter"><i style="width:${v/m*100}%"></i></span><b>${v}<small>/${m}</small></b></div>`;
+  B.innerHTML=`${X&&X.lv>0?`<p class="sub" style="margin:0 0 8px;color:#b45309;font-weight:600">⚠ ${esc(X.n)}: ${esc(X.w)}</p>`:""}${R.length?`<div class="tw"><table class="nrtab lptab"><thead><tr><th>순위</th><th class="l">종목 · 3개월 그래프</th><th class="l">장기보유 점수</th><th class="l">추천 이유</th><th>현재가<br><span class="th2">증권사 목표가</span></th></tr></thead><tbody>${R.map(r=>{const s=r.symbol,L=r.long,P=L.parts,b=r.buy,g=lpGrade(L.score),risk=[];
+      if(r.peakDrop<-50)risk.push(`3개월 새 ${r.peakDrop.toFixed(0)}% 하락, 추세가 무너진 상태`);if(b.vx>=1.5&&r.days[r.days.length-1].chg<0)risk.push("거래량 실린 하락");if(L.grow==null&&L.up==null)risk.push("증권사 전망 자료 없음");else if(L.grow!=null&&L.grow<0)risk.push("올해 이익 감소 예상");if(L.years&&L.plus<L.years)risk.push(`최근 ${L.years}년 중 ${L.years-L.plus}년 영업적자${L.cut?` (${L.cut}점 깎음)`:""}`);if(b.opG!=null&&b.opG<0)risk.push("최근 분기 이익 감소");
+      return `<tr><td class="num"><b style="font-size:17px">${r.n}</b></td><td class="l"><div class="nm"${holdOf(s)?' style="color:#dc2626"':""}>${esc(r.name)}${vTag(s)}${addWBtn(s)}</div><span class="pbsec mine">${esc(r.fieldName)}</span> <span class="cd">${codeOf(s)}</span><div class="pbbf">${briefBtn(s)} <button type="button" class="btn ghost sm" data-lpan="${s}" style="padding:2px 8px;font-size:12px">상세 보기</button></div>${pbSpk(r,"m3",r,"3개월",false)}</td>
+      <td class="l lpsc"><span class="lg ${g[0]}" style="margin:0 0 5px">${L.score}점 · ${g[1]}</span><div class="lparts">${bar("실적",P[0],30)}${bar("미래·정책",P[1],25)}${bar("전망",P[2],20)}${bar("조정",P[3],15)}${bar("거래량",P[4],10)}</div></td>
+      <td class="l lpwhy"><ul><li><b>정책·미래</b> ${esc(r.fieldWhy)}</li><li><b>실적</b> 최근 4분기 영업이익 ${fmtEok(b.op4).replace(/^\+/,"")}${b.opG!=null?` · 최근 분기 이익 <span class="${cls(b.opG)}">${pc(b.opG)}</span>`:""}${b.salesG!=null?` · 매출 <span class="${cls(b.salesG)}">${pc(b.salesG)}</span>`:""}</li>${L.grow!=null?`<li><b>전망</b> ${L.year}년 예상 영업이익 작년보다 <span class="${cls(L.grow)}">${pc(L.grow)}</span></li>`:""}<li><b>조정</b> 3개월 최고가 ${fmtP(r.peak,s)}보다 <span class="down">${r.peakDrop.toFixed(1)}%</span></li><li><b>거래량</b> ${r.volume?fmtShares(r.volume):"-"}${r.vrank?` · 전체 ${r.vrank.toLocaleString("ko-KR")}위`:""}${b.vx!=null?` · 20일 평균의 ${b.vx.toFixed(1)}배`:""}</li>${risk.length?`<li class="lprisk"><b>⚠ 조심</b> ${esc(risk.join(" · "))}</li>`:""}</ul></td>
+      <td class="num"><b>${fmtP(r.price,s)}</b><div class="cd" style="margin-top:4px">${L.target?`${fmtP(L.target,s)}<br><span class="${cls(L.up)}">${pc(L.up)}</span>`:"목표가 없음"}</div></td></tr>`;}).join("")}</tbody></table></div>`:`<div class="empty">지금 조건(흑자·미래산업·10% 이상 조정)에 맞는 ${HN}이 없습니다.</div>`}
+    ${d.drop&&d.drop.length?`<details style="margin-top:12px"><summary class="sub" style="cursor:pointer">빠진 종목 ${d.drop.length}개와 이유 보기</summary><p class="sub" style="line-height:1.8">${Object.entries(d.drop.reduce((m,x)=>{const k=x.why.replace(/ \(3개월.*$/,"");(m[k]=m[k]||[]).push(x.name);return m;},{})).map(([k,v])=>`<b>${esc(k)}</b>: ${v.map(esc).join(", ")}`).join("<br>")}</p></details>`:""}
+    <p class="sub" style="margin-top:10px">미래산업·정책 점수는 정부 2027년 예산안(2026년 9월 발표)과 국민성장펀드 투자 분야를 보고 직접 정한 값입니다. 한 번에 사지 말고 나눠 사고, 같은 산업에 몰리지 않게 하세요. 투자 판단은 본인 책임입니다.</p>`;
+  rowLights("#lpBody");}
+document.getElementById("lpUni").addEventListener("click",e=>{const b=e.target.closest("[data-lu]");if(!b)return;LP.uni=b.dataset.lu;store.set("lpUni",LP.uni);LP.err="";lpRender();lpLoad();});
+document.getElementById("lpReload").addEventListener("click",()=>{if(market==="KR")lpLoad(LP.uni,true);else longScan("US",true);});
+document.getElementById("lpField").addEventListener("click",e=>{const b=e.target.closest("[data-lf]");if(b){LP.field=b.dataset.lf;lpRender();}});
+document.getElementById("lpBody").addEventListener("click",e=>{const b=e.target.closest("[data-lpan]");if(b)openAnPop(b.dataset.lpan);else if(e.target.closest("[data-addwr]"))setTimeout(lpRender,300);});
+setInterval(()=>{if(view==="long"&&market==="KR"&&!document.hidden){const z=zoned("Asia/Seoul");if(!["Sat","Sun"].includes(z.wd)&&z.m>=540&&z.m<935)lpLoad();}},60000);
 function renderLong(){
-  const m=market,S=longState[m];
+  const m=market,S=longState[m],KR=m==="KR";
+  document.getElementById("lpBox").hidden=document.getElementById("lpUni").hidden=!KR;document.getElementById("longFilter").hidden=document.getElementById("longNoteUS").hidden=KR;
+  if(KR){document.getElementById("longTitle").textContent="장기보유 추천 순위";document.getElementById("longSub").textContent="조정받은 종목 중 실적·전망·미래산업 기준";document.getElementById("longGrid").innerHTML="";lpLoad();return;}
   document.getElementById("longTitle").textContent=`${m==="KR"?"국내":"미국"} 장기보유 추천`;
   document.querySelectorAll("#longFilter button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f===longFilter));
   document.getElementById("longSub").textContent=S.busy?`${S.total}종목 10년치 분석 중… (${S.done}/${S.total})`:S.at?`${Object.keys(LONG[m]).length}종목 분석 · ${S.at.toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} 기준`:"";
