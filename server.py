@@ -223,7 +223,8 @@ def _kr_market_rows():
             # 정규장이 끝난 뒤엔 네이버 시세가 NXT(넥스트레이드) 가격으로 바뀜 → 등락률 기준을 표시
             o, hm = s.get("overMarketPriceInfo") or {}, (s.get("localTradedAt") or "")[11:16]
             basis = "nxt" if o.get("overPrice") and num(o.get("overPrice")) == num(s.get("closePrice")) and (hm > "15:35" or hm < "09:00") else "krx"
-            out.append({"basis": basis,
+            out.append({"basis": basis, "late": hm > "15:35",  # 정규장이 끝난 뒤의(시간외·저녁장) 가격
+                "tday": (s.get("localTradedAt") or "")[:10].replace("-", ""),
                 "code": code, "name": s.get("stockName"), "market": market,
                 "symbol": code + (".KS" if market == "KOSPI" else ".KQ"),
                 "price": num(s.get("closePrice")), "chgPct": num(s.get("fluctuationsRatio")),
@@ -1298,14 +1299,25 @@ def _pb_one(r, today, live):
     if len(bars) < 6:
         return None
     w = bars[-6:]
+    # 현재가·고점 대비 하락률은 마지막 거래 가격(NXT 아침·저녁장, 시간외 포함)으로. 하루하루 종가(days)는 정규장 종가 그대로
+    now, td = r.get("price"), r.get("tday") or ""
+    if now and td:
+        bars = list(bars)
+        if bars[-1][0] == td:
+            bars[-1] = (td, now)
+        elif bars[-1][0] < td:
+            bars.append((td, now))
+    else:
+        now = None
     days = [{"day": a, "close": c, "chg": round((c / w[i][1] - 1) * 100, 2)} for i, (a, c) in enumerate(w[1:])]
     hi_i = max(range(6), key=lambda i: w[i][1])
     last = w[-1][1]
-    drop = (last / w[hi_i][1] - 1) * 100
+    cur = now or last
+    drop = (cur / w[hi_i][1] - 1) * 100
     return {"code": r["code"], "name": r["name"], "market": r["market"], "symbol": r["symbol"],
-            "price": last, "base": w[0][1], "baseDay": w[0][0], "days": days,
+            "price": cur, "chgPct": r.get("chgPct"), "late": bool(r.get("late")), "basis": r.get("basis"), "krxClose": last, "krxDay": w[-1][0], "base": w[0][1], "baseDay": w[0][0], "days": days,
             "high": w[hi_i][1], "highDay": w[hi_i][0], "drop": round(drop, 2),
-            "cum5": round((last / w[0][1] - 1) * 100, 2),
+            "cum5": round((cur / w[0][1] - 1) * 100, 2),
             "downDays": sum(1 for d in days if d["chg"] < 0),
             **_pb_peak([b for b in bars if b[0] >= _months_ago(today, 3)] or bars),
             "ago": {k: _ago(bars, _months_ago(today, m)) for k, m in (("m1", 1), ("m3", 3), ("m6", 6))},
@@ -1522,7 +1534,9 @@ def kr_low3m(syms):
         return cached(("low3m", sym), 600, load)
     with ThreadPoolExecutor(max_workers=12) as ex:
         got = list(ex.map(one, syms))
-    return {"rows": [g for g in got if g], "fetchedAt": int(time.time())}
+    mk = {r["symbol"]: r for r in (cached(("kr_market_rows",), 60, _kr_market_rows) or {}).get("rows") or []}
+    return {"rows": [{**g, **({"price": m["price"], "chgPct": m["chgPct"], "name": m["name"]} if (m := mk.get(g["symbol"])) else {})} for g in got if g],
+            "fetchedAt": int(time.time())}
 
 
 def kr_watch_rank(codes, market="all"):
