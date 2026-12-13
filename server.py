@@ -318,8 +318,76 @@ def _with_ohlc(rows, live=False):
     return out
 
 
-def _kr_rank(key, market="all", n=100):
+# ───────── 오늘 순위100 '정규장': 장이 끝난 뒤에도 NXT·시간외가 섞이지 않은 정규장(09:00~15:30) 종가·등락률·거래량 ─────────
+_reg_c = {}                    # (날짜, 코드) → (받은 시각, 정규장 종가, 15:30 뒤 거래량, 15:30 뒤 거래대금 백만원)
+_reg_lock = threading.Lock()
+
+
+def _reg_min(code, day, ttl):
+    """정규장 마지막 체결가(15:30 단일가, 없으면 그 전 마지막 체결)와 그 뒤 시간외 거래량. 자료가 없으면 None"""
+    hit = _reg_c.get((day, code))
+    if hit and time.time() - hit[0] < ttl:
+        return hit
+    url = f"https://api.stock.naver.com/chart/domestic/item/{code}/minute?startDateTime={day}%s&endDateTime={day}%s"
+    try:
+        bars = [(str(b["localDateTime"])[8:12], num(b.get("currentPrice")), num(b.get("accumulatedTradingVolume")))
+                for b in get_json(url % ("1530", "2000"), "https://m.stock.naver.com/") or []]
+        px = next((p for t, p, _ in bars if t == "1530" and p), None) or (hit and hit[1])
+        if not px:
+            reg = [num(b.get("currentPrice")) for b in get_json(url % ("0900", "1530"), "https://m.stock.naver.com/") or [] if b.get("currentPrice")]
+            px = reg[-1] if reg else None
+    except Exception:  # noqa: BLE001
+        return hit
+    if not px:
+        return None
+    late = [(p, v) for t, p, v in bars if t > "1530"]
+    _reg_c[(day, code)] = out = (time.time(), px, sum(v for _, v in late), sum(p * v for p, v in late) / 1e6)
+    return out
+
+
+def _reg_market_rows():
+    """_kr_market_rows 와 같은 모양이되 정규장 값만. 장중엔 실시간, 장이 끝나면 그날 정규장 종가 (다음 정규장 시작 전까지)"""
     d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    n = dt.datetime.now(KST)
+    m, today = n.hour * 60 + n.minute, n.strftime("%Y%m%d")
+    snap = _keep.get("reg_rows") or {}
+    tday = next((r["tday"] for r in (d or {}).get("rows") or [] if r["code"] == "005930"), None)
+    if not tday:
+        return {"rows": snap["rows"], "fetchedAt": snap["at"], "day": snap["day"]} if snap else d
+    if tday == today and 540 <= m < 931:
+        return {**d, "day": today}
+    pre = tday == today and m < 540   # 아침 NXT 시간: 정규장은 아직 전 거래일 것
+    day = next((x for x in reversed(_trade_days()) if x < today), None) if pre else tday
+    if snap.get("day") == day:
+        return {"rows": snap["rows"], "fetchedAt": snap["at"], "day": day}
+    if pre:
+        return {**d, "day": day}
+
+    with _reg_lock:
+        for k in [k for k in _reg_c if k[0] != day]:
+            del _reg_c[k]
+        final = day < today or m >= 1205
+        # 순위에 들 수 있는 가격대만 (1만원 이하는 순위에서 빠짐 — 시간외 ±10% 여유), 관심종목 표용 나머지는 부를 때 채움
+        want = [r["code"] for r in d["rows"] if r["volume"] > 0 and r["price"] > KR_MIN_PRICE * 0.85]
+        with ThreadPoolExecutor(max_workers=16) as ex:
+            got = dict(zip(want, ex.map(lambda c: _reg_min(c, day, 1e9 if final else 600), want)))
+    rows = [_reg_row(r, got.get(r["code"]), day) for r in d["rows"]]
+    if final and sum(1 for v in got.values() if v) >= len(want) * 0.97:
+        keep("reg_rows", {"day": day, "at": d["fetchedAt"], "rows": rows})
+    return {"rows": rows, "fetchedAt": d["fetchedAt"], "day": day}
+
+
+def _reg_row(r, g, day):
+    if not g or not r["price"]:
+        return r
+    prev = r["price"] - r["chgAmt"]
+    return {**r, "basis": "krx", "late": False, "reg": True, "tday": day, "price": g[1], "chgAmt": g[1] - prev,
+            "chgPct": round((g[1] / prev - 1) * 100, 2) if prev else r["chgPct"], "mcap": round(r["mcap"] * g[1] / r["price"]),
+            "volume": max(0, r["volume"] - g[2]), "tradeValue": max(0, round(r["tradeValue"] - g[3]))}
+
+
+def _kr_rank(key, market="all", n=100, reg=False):
+    d = cached(("reg_market_rows",), 30, _reg_market_rows) if reg else cached(("kr_market_rows",), 60, _kr_market_rows)
     if not d:
         return {"error": "순위를 불러오지 못했습니다"}
     pool = [r for r in d["rows"] if market not in ("KOSPI", "KOSDAQ") or r["market"] == market]
@@ -334,7 +402,7 @@ def _kr_rank(key, market="all", n=100):
     rows = _with_prev_days(_with_streak([{**r, "ind": ind.get(r["code"])} for r in rows]))
     rows = [r for r in rows if not _no_limit(r)][:n]
     rows = _with_ohlc(rows)
-    return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"]}
+    return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"], **({"day": d["day"]} if d.get("day") else {})}
 
 
 KR_MIN_PRICE = 10000  # 순위에서 뺄 저가주 기준 (이 가격 이하)
@@ -357,7 +425,7 @@ def _kr_excl():
 # 사용자 종목(보유·관심)이 아닌 '메뉴 목록' API — 응답의 종목 목록에서 _kr_excl() 종목을 뺌
 EXCL_PATHS = {"/api/kr/finder", "/api/kr/chg100", "/api/kr/foreign-rank", "/api/kr/frgn-top", "/api/kr/nxtclose",
               "/api/kr/nxtrank", "/api/kr/sor", "/api/kr/spikes", "/api/kr/sobujang", "/api/kr/sector",
-              "/api/kr/industry-volume", "/api/kr/trade-top", "/api/kr/volume-top", "/api/kr/chg-top",
+              "/api/kr/industry-volume",
               "/api/kr/candle-pool", "/api/kr/candle50", "/api/kr/pullback", "/api/kr/long-pick"}
 
 
@@ -759,11 +827,11 @@ def kr_sobujang(group="반도체"):
 
 
 def kr_trade_top(market="all"):
-    return _kr_rank("tradeValue", market)
+    return _kr_rank("tradeValue", market, reg=True)
 
 
 def kr_volume_top(market="all"):
-    return _kr_rank("volume", market)
+    return _kr_rank("volume", market, reg=True)
 
 
 # ───────── 순위표: 연속 상승·하락 일수 (일별 종가 비교) ─────────
@@ -957,7 +1025,7 @@ def _with_prev_days(rows):
 
 
 def kr_chg_top(market="all"):
-    return _kr_rank("chgPct", market)
+    return _kr_rank("chgPct", market, reg=True)
 
 
 def _candle_score(o):
@@ -1159,7 +1227,7 @@ CANDLE_SRC = {"tv": ("tradeValue", "거래대금"), "vr": ("volume", "거래량"
 
 
 def kr_candle_pool(market="all", src="all"):
-    """정규장 캔들챠트순위100: 오늘 정규장순위100(거래대금·거래량·등락률) 종목을 합쳐 줌 — 캔들 순위 정렬은 화면에서"""
+    """정규장 캔들챠트순위100: 오늘 순위100(거래대금·거래량·등락률) 종목을 합쳐 줌 — 캔들 순위 정렬은 화면에서"""
     keys = [src] if src in CANDLE_SRC else list(CANDLE_SRC)
     seen, rows, fetched = {}, [], 0
     for k in keys:
@@ -1539,20 +1607,25 @@ def kr_low3m(syms):
             "fetchedAt": int(time.time())}
 
 
-def kr_watch_rank(codes, market="all", candle=False):
+def kr_watch_rank(codes, market="all", candle=False, reg=False):
     """관심종목만 골라 등락률 순서로. candle=True(캔들챠트순위)면 지금 열린 장 캔들과, 들어가 있는 순위100 이름을 함께"""
-    d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    d = cached(("reg_market_rows",), 30, _reg_market_rows) if reg else cached(("kr_market_rows",), 60, _kr_market_rows)
     if not d:
         return {"error": "순위를 불러오지 못했습니다"}
     want = set(codes)
     pool = [r for r in d["rows"] if r["code"] in want and (market not in ("KOSPI", "KOSDAQ") or r["market"] == market)]
+    if reg:   # 1만원 이하라 위에서 안 바꾼 관심종목도 정규장 값으로
+        n = dt.datetime.now(KST)
+        live = d.get("day") == n.strftime("%Y%m%d") and n.hour * 60 + n.minute < 931
+        if d.get("day") and not live:
+            pool = list(_pool.map(lambda r: r if r.get("reg") or r["tday"] != d["day"] else _reg_row(r, _reg_min(r["code"], d["day"], 600), d["day"]), pool))
     ind = kr_ind_map()
     rows = _with_prev_days(_with_streak(sorted(({**r, "ind": ind.get(r["code"])} for r in pool), key=lambda r: r["chgPct"], reverse=True)))
     rows = _with_ohlc(rows, live=candle)
     if candle:
         top = {name: {r["code"] for r in _kr_rank(key, market).get("rows") or []} for key, name in CANDLE_SRC.values()}
         rows = [{**r, "src": [n for n, cs in top.items() if r["code"] in cs]} for r in rows]
-    return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"]}
+    return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"], **({"day": d["day"]} if d.get("day") else {})}
 
 
 def _kr_flow(code):
@@ -4153,7 +4226,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(nq_live())
             if u.path == "/api/kr/watch-rank":
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:400]
-                return self._json(kr_watch_rank(codes, qs.get("market", ["all"])[0], qs.get("candle", ["0"])[0] == "1"))
+                return self._json(kr_watch_rank(codes, qs.get("market", ["all"])[0], qs.get("candle", ["0"])[0] == "1",
+                                                qs.get("reg", ["0"])[0] == "1"))
             if u.path == "/api/kr/nxt":
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:300]
                 return self._json(kr_nxt_universe(codes))
