@@ -268,6 +268,7 @@ tbody tr.click:hover{background:var(--sunk)}
 .wqbar{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 0}.wqbar button{padding:7px 13px;border:1.5px solid var(--teal);border-radius:9px;background:var(--card);color:var(--teal-2);font-size:13px;font-weight:700;cursor:pointer}.wqbar button[aria-pressed="true"]{background:var(--teal);color:#fff}
 #wqPanel{margin:10px 16px 4px;padding:12px;border:1.5px solid var(--teal);border-radius:12px;background:var(--card)}#wqPanel .wqh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}#wqPanel .wqh .perbar{margin:0}#wqPanel .tw{max-height:460px;overflow:auto}#wqPanel .wqx{margin-left:auto}#wqPanel tr[data-wqgo]{cursor:pointer}
 .pbsort{padding:7px 14px;border:1.5px solid #dc2626;border-radius:9px;background:var(--card);color:#dc2626;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.pbsort[aria-pressed="true"]{background:#dc2626;color:#fff}
+.pbbf{margin:3px 0}.pbbf .bf2{margin-left:0}
 .pbsec{display:inline-block;margin:2px 0;padding:0 7px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:18px;background:#eef2f7;color:#475569;white-space:nowrap}.pbsec.mine{background:#e6f6f2;color:#0f766e}
 .pbdrop{display:flex;align-items:center;gap:6px;justify-content:flex-start}.nrtab th{white-space:normal;max-width:120px}.pbbar{height:8px;border-radius:4px;background:#2563eb;opacity:.75}.pbbar.up{background:#dc2626}
 .haddf{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}
@@ -2729,8 +2730,20 @@ var BNEWS={},WFLOW={},lightBusy=false,lightAt=0;
 const recentDays=(ds,n)=>{if(!ds)return false;const t=new Date(ds+"T00:00:00");return (Date.now()-t)/864e5<=n;};
 const mechanical=t=>/가격제한폭 확대요건|주식선물|주식옵션/.test(t);
 function newsAbout(s,x){const nm=nameOf(s).replace(/우$/,""),txt=x.title+" "+(x.body||"");return x.kind==="disclosure"||txt.includes(nm)||(!isKR(s)&&txt.toUpperCase().includes(s.toUpperCase()));}
+// 관심종목이 아닌 종목(조정받은종목순위 등)의 신호 자료는 wdata와 섞지 않고 따로 보관
+var BDATA={},ROWL={at:{},run:0};
+const briefD=s=>wdata[s]&&!wdata[s].error?wdata[s]:BDATA[s]||null;
+async function briefFetch(syms){const N=syms.filter(s=>!briefD(s)||(BDATA[s]&&Date.now()-BDATA[s]._at>6e5));
+  const F=N.filter(s=>isKR(s)&&!FLOWMAP[s]&&!WFLOW[s]);
+  if(F.length)try{const f=await api("/api/kr/flow-summary?codes="+F.map(codeOf).join(","));for(const r of f.rows||[]){const y=F.find(x=>codeOf(x)===r.code);if(y)WFLOW[y]=r;}}catch{}
+  for(let i=0;i<N.length;i+=15)try{for(const r of await fetchBatch(N.slice(i,i+15)))if(r&&!r.error&&r.bars&&r.bars.length>=130){const d=analyze(r);d.name=nameOf(r.symbol,r.name);if(isKR(r.symbol))applyFlow(d,FLOWMAP[r.symbol]||WFLOW[r.symbol]);d._at=Date.now();BDATA[r.symbol]=d;}}catch{}}
+// 조정받은종목 순위표에 보이는 종목의 불 켜기 자료를 뒤에서 모음 (종목마다 10분에 한 번, 표가 바뀌면 이전 작업은 멈춤)
+async function rowLights(sel){paintLights();const S=[...new Set([...document.querySelectorAll(sel+" [data-brief]")].map(b=>b.dataset.brief))].filter(s=>!(Date.now()-(ROWL.at[s]||0)<6e5));if(!S.length)return;
+  const me=++ROWL.run;
+  try{await Promise.all([screenFetch(S.filter(isKR).map(codeOf)),briefFetch(S)]);}catch{}paintLights();
+  for(let i=0;i<S.length&&me===ROWL.run;i+=4){await Promise.all(S.slice(i,i+4).map(s=>api("/api/news?symbol="+encodeURIComponent(s)).then(j=>{BNEWS[s]=j.items||[];ROWL.at[s]=Date.now();}).catch(()=>{})));paintLights();}}
 function lightsOf(s){
-  const d=wdata[s]&&!wdata[s].error?wdata[s]:null,g=[],b=[];
+  const d=briefD(s),g=[],b=[];
   const fl=(d&&d.flow)||FLOWMAP[s]||WFLOW[s],sc=isKR(s)?SCREEN[codeOf(s)]:null,items=(BNEWS[s]||[]).filter(x=>newsAbout(s,x)&&recentDays(x.date,3)&&!mechanical(x.title));
   const gn=items.filter(x=>x.tone==="good"),bn=items.filter(x=>x.tone==="bad");
   // 뉴스는 제목 단어로 분류해 잡음이 많으므로: 공시 1건, 또는 같은 쪽 기사 2건 이상이면서 반대쪽보다 많을 때만 센다
@@ -2747,7 +2760,7 @@ function lightsOf(s){
   if(bOK)b.push(`최근 3일 악재 뉴스·공시 ${bn.length}건`);
   return {g,b};
 }
-function paintLights(){document.querySelectorAll("#watchBody .bf2").forEach(el=>{const [gb,bb]=el.querySelectorAll("button"),s=gb.dataset.brief,L=lightsOf(s);
+function paintLights(){document.querySelectorAll("#watchBody .bf2,#wqPanel .bf2,#pbBody .bf2").forEach(el=>{const [gb,bb]=el.querySelectorAll("button"),s=gb.dataset.brief,L=lightsOf(s);
   gb.classList.toggle("lit-g",L.g.length>0);bb.classList.toggle("lit-b",L.b.length>0);
   gb.title=L.g.length?"호재 켜짐: "+L.g.join(" · "):"눌러서 특징·호재·악재 요약 보기";bb.title=L.b.length?"악재 켜짐: "+L.b.join(" · "):"눌러서 특징·호재·악재 요약 보기";
   gb.setAttribute("aria-label",`${nameOf(s)} 호재${L.g.length?" (켜짐)":""}`);bb.setAttribute("aria-label",`${nameOf(s)} 악재${L.b.length?" (켜짐)":""}`);});}
@@ -2783,7 +2796,7 @@ function flowSec(s,j){const D=(j&&j.days||[]).slice(0,10);if(!isKR(s))return "";
     <p class="bmeta" style="margin:0">네이버 투자자별 매매동향 기준 · 금액은 순매매 주식 수 × 그날 종가로 어림</p></div>`;}
 async function openBrief(s,opt={}){
   briefLast=document.activeElement;briefFor=s;
-  const M=document.getElementById("briefModal"),B=document.getElementById("briefBody"),fx=MY_FIX[s],d=wdata[s]&&!wdata[s].error?wdata[s]:null;
+  const M=document.getElementById("briefModal"),B=document.getElementById("briefBody"),fx=MY_FIX[s];let d=briefD(s);
   document.getElementById("briefTitle").firstChild.textContent=opt.full?`${nameOf(s,d&&d.name)} 한눈에 보기 (특징·호재·수급)`:`${nameOf(s,d&&d.name)} 호재·악재 요약`;
   B.innerHTML=`<div class="skel">뉴스·공시·실적을 모으는 중…</div>`;M.hidden=false;document.getElementById("briefClose").focus();
   const kr=isKR(s),code=codeOf(s);
@@ -2791,7 +2804,9 @@ async function openBrief(s,opt={}){
     api("/api/news?symbol="+encodeURIComponent(s)).then(j=>(BNEWS[s]=j.items||[])).catch(()=>null),
     api("/api/fund?symbols="+encodeURIComponent(s)).then(j=>j.rows&&j.rows[s]).catch(()=>null),
     kr?api("/api/kr/brief?code="+code).then(j=>j.summary||[]).catch(()=>[]):Promise.resolve([]),
-    kr?screenFetch([code]):null]);
+    kr?screenFetch([code]):null,
+    d?null:briefFetch([s])]);
+  d=briefD(s);
   const flowJ=opt.full&&kr?await api("/api/kr/flow?code="+code).catch(()=>null):null;
   if(briefFor!==s)return;
   const sc=kr?SCREEN[code]:null,f=fund||{},P=d&&d.plan;
@@ -6304,13 +6319,13 @@ function pbRender(){const B=document.getElementById("pbBody");if(!B)return;
   R.forEach(r=>{NAMES[r.symbol]=NAMES[r.symbol]||r.name;});
   B.innerHTML=`${X&&X.lv>0?`<p class="sub" style="margin:0 0 8px;color:#b45309;font-weight:600">⚠ ${esc(X.n)}: ${esc(X.w)}</p>`:""}<div class="tw"><table class="nrtab"><thead><tr><th>${BS?"추천<br>순위":"순위"}</th><th class="l">종목 · ${PL} 그래프</th><th class="l">거래량 · 거래량순위<br><span class="th2">매수 추천순위 (실적·거래량)</span></th><th>${BL} 대비<br><span class="th2">${UP?"상승률":"하락률"}${BS?"":" (순위 기준)"}</span></th><th>7일 전 대비<br><span class="th2">${UP?"상승일수":"하락일수"}</span></th>${days.map((x,i)=>`<th>${pbDay(x)}${i===days.length-1?'<br><span class="th2">오늘</span>':""}</th>`).join("")}</tr></thead><tbody>${R.map((r,k)=>{const inW=watch.some(w=>w.s===r.symbol);
     return `<tr><td class="num">${BS?`<b>${BR[r.code]||"-"}</b><div class="cd" style="white-space:nowrap">조정 ${r._rk}위</div>`:`<b>${r._rk}</b>`}</td>
-      <td class="l"><div class="pbnm"><div><div class="nm">${esc(r.name)}${vTag(r.symbol)}${addWBtn(r.symbol)}</div>${(x=>x?`<span class="pbsec${inW&&x===grpOf(r.symbol)?" mine":""}">${esc(x)}</span>`:"")(TAG_EDIT[r.symbol]||(inW&&grpOf(r.symbol))||r.ind||SECTOR_OF[r.symbol]||"")}<div class="cd">${r.code} · ${r.market==="KOSPI"?"코스피":"코스닥"}</div><div class="cd">${BL} ${fd(pkOf(r).peakDay)} ${fmtP(pkOf(r).peak,r.symbol)}</div></div>${pbSpk(r,bs,pkOf(r),PL,UP)}</div></td>
+      <td class="l"><div class="pbnm"><div><div class="nm">${esc(r.name)}${vTag(r.symbol)}${addWBtn(r.symbol)}</div>${(x=>x?`<span class="pbsec${inW&&x===grpOf(r.symbol)?" mine":""}">${esc(x)}</span>`:"")(TAG_EDIT[r.symbol]||(inW&&grpOf(r.symbol))||r.ind||SECTOR_OF[r.symbol]||"")}<div class="pbbf">${briefBtn(r.symbol)}</div><div class="cd">${r.code} · ${r.market==="KOSPI"?"코스피":"코스닥"}</div><div class="cd">${BL} ${fd(pkOf(r).peakDay)} ${fmtP(pkOf(r).peak,r.symbol)}</div></div>${pbSpk(r,bs,pkOf(r),PL,UP)}</div></td>
       ${pbBuyCell(r,BR[r.code])}
       <td class="num"><div class="pbdrop"><span class="pbbar${UP?" up":""}" style="width:${Math.max(4,Math.round(Math.abs(K(r))/mxd*60))}px"></span><b class="${UP?"up":"down"}" style="font-size:15px">${UP?"+":""}${K(r).toFixed(2)}%</b></div></td>
       ${(w=>`<td class="num"><b class="${cls(w.c)}">${w.c>0?"+":""}${w.c.toFixed(2)}%</b><div class="cd">${UP?`${w.u}일 상승`:`${w.n}일 하락`}</div></td>`)(pb7(r))}
       ${(D=>days.map(dy=>D.find(x=>x.day===dy)).map(x=>x?`<td class="num pbday"><b>${fmtP(x.close,r.symbol)}</b><div class="${cls(x.chg)}">${x.chg>0?"+":""}${x.chg.toFixed(2)}%</div></td>`:'<td class="num pbday"><span class="cd">거래 없음</span></td>').join(""))(pbD7(r))}
       ${[].map(x=>`<td class="num pbday"><b>${fmtP(x.close,r.symbol)}</b><div class="${cls(x.chg)}">${x.chg>0?"+":""}${x.chg.toFixed(2)}%</div></td>`).join("")}
-</tr>`;}).join("")}</tbody></table></div>`;}
+</tr>`;}).join("")}</tbody></table></div>`;rowLights("#pbBody");}
 document.getElementById("pbMkt").addEventListener("click",e=>{const b=e.target.closest("[data-pm]");if(!b)return;PB.mkt=b.dataset.pm;store.set("pbMkt",PB.mkt);PB.d=null;pbLoad(true);});
 document.getElementById("pbGo").addEventListener("click",()=>pbLoad(true));
 document.getElementById("pbSort").addEventListener("click",()=>{PB.buy=!PB.buy;store.set("pbBuy",PB.buy);pbRender();});
@@ -6360,13 +6375,14 @@ function wqRender(){const P=document.getElementById("wqPanel");document.querySel
   const note={pb:`${WQP[WQ.per]} 안 최고 종가보다 많이 내린 순서`,lr:`${WQP[WQ.per]} 안 최저가에 가까운 순서`,ck:"최근 거래일 캔들 모양 점수가 높은 순서",buy:`${WQP[WQ.per]} 최고가보다 내린 종목 중 추천 점수(실적 50·거래량 20·조정 위치 20·단기 흐름 10)가 높은 순서 · 영업적자·실적 없는 종목은 제외`}[k];
   const body=WQ.err?`<div class="empty">불러오지 못했습니다: ${esc(WQ.err)}</div>`:WQ.uni==="watch"&&!U.length?`<div class="empty">국내 관심종목이 없습니다.</div>`:!at?'<div class="empty">순위를 계산하는 중… (처음엔 10초쯤 걸립니다)</div>':!R.length?`<div class="empty">${k==="pb"||buy?`${WQP[WQ.per]} 최고가보다 내린 ${HN}이 없습니다.`:"자료가 있는 종목이 없습니다."}</div>`
     :`<div class="tw"><table class="nrtab"><thead><tr><th>순위</th><th class="l">종목</th><th class="l">${{pb:"최고가 대비 하락률",lr:"최저가 대비",ck:"캔들 모양",buy:"최고가 대비 하락률"}[k]}</th>${buy?'<th class="l">거래량 · 매수 추천</th>':""}<th>현재가 · 등락</th></tr></thead><tbody>${R.map(x=>`<tr data-wqgo="${x.s}" title="누르면 이 종목 위치로 이동"><td class="num"><b style="font-size:15px">${x.n??"-"}</b>${buy?`<div class="cd" style="white-space:nowrap">조정 ${x.dn}위</div>`:""}</td>
-      <td class="l"><div class="nm"${holdOf(x.s)?' style="color:#dc2626"':""}>${esc(nameOf(x.s,x.r&&x.r.name||wdata[x.s]?.name))}${vTag(x.s)}${holdOf(x.s)?' <span class="tabadge" style="background:#fef08a;color:#854d0e">보유</span>':""}</div><div class="cd">${codeOf(x.s)}${grpOf(x.s)?" · "+esc(grpOf(x.s)):""}</div></td>
+      <td class="l"><div class="nm"${holdOf(x.s)?' style="color:#dc2626"':""}>${esc(nameOf(x.s,x.r&&x.r.name||wdata[x.s]?.name))}${vTag(x.s)}${holdOf(x.s)?' <span class="tabadge" style="background:#fef08a;color:#854d0e">보유</span>':""}</div><div class="cd">${codeOf(x.s)}${grpOf(x.s)?" · "+esc(grpOf(x.s)):""}</div>${k==="pb"||buy?`<div class="pbbf">${briefBtn(x.s)}</div>`:""}</td>
       <td class="l" style="white-space:nowrap">${x.main}<div class="cd">${x.sub}</div></td>${buy?pbBuyCell(x.r,x.n):""}<td class="num"><b>${fmtP(x.price,x.s)}</b>${x.chg!=null?`<div class="${cls(x.chg)}" style="font-size:12px">${fmtPct(x.chg,false)}</div>`:""}</td></tr>`).join("")}</tbody></table></div>`;
   P.innerHTML=`<div class="wqh"><b>${WQT[k]}</b>${seg("data-wqu",[["all","전체종목"],["watch","관심종목"]],WQ.uni,"종목군")}${k==="ck"?"":seg("data-wqp",Object.entries(WQP),WQ.per,"기간")}<button type="button" class="btn ghost sm wqx" data-wqx>✕ 닫기</button></div>
     <p class="sub" style="margin:0 0 8px">${at&&!WQ.err?`${new Date(at).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} 기준 · ${HN} ${U.length}종목 중 ${R.length}종목 · `:""}${note}${WQ.busy&&at?" · 새로 받는 중…":""}</p>${X&&X.lv>0?`<p class="sub" style="margin:0 0 8px;color:#b45309;font-weight:600">⚠ ${esc(X.n)}: ${esc(X.w)}</p>`:""}${body}`;
-  const T=P.querySelector(".tw");if(T)T.scrollTop=keep;}
+  const T=P.querySelector(".tw");if(T)T.scrollTop=keep;if(k==="pb"||buy)rowLights("#wqPanel");}
 document.getElementById("wqBar").addEventListener("click",e=>{const b=e.target.closest("[data-wq]");if(!b)return;WQ.k=WQ.k===b.dataset.wq?"":b.dataset.wq;WQ.err="";wqRender();wqLoad();});
 document.getElementById("wqPanel").addEventListener("click",e=>{const q=x=>e.target.closest(`[${x}]`);let b;
+  if(q("data-brief"))return;  // 호재·악재 버튼은 요약 창만 열고 종목 이동은 하지 않음
   if(q("data-wqx")){WQ.k="";wqRender();}
   else if(b=q("data-wqu")){WQ.uni=b.dataset.wqu;store.set("wqUni",WQ.uni);WQ.err="";wqRender();wqLoad();}
   else if(b=q("data-wqp")){WQ.per=b.dataset.wqp;store.set("wqPer",WQ.per);wqRender();}
