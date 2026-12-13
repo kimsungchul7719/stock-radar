@@ -89,9 +89,10 @@ def get_yahoo(path):
         return get_json("https://query2.finance.yahoo.com" + path)
 
 
-def _nq_live():
-    """나스닥 선물(NQ=F) 실시간: 현재가·전일 정산가 대비·오늘 5분봉 흐름"""
-    raw = get_yahoo("/v8/finance/chart/NQ%3DF?range=1d&interval=5m")["chart"]["result"][0]
+def _fut_live(sym):
+    """미국 지수 선물(NQ=F 나스닥 · YM=F 다우) 실시간: 현재가·전일 정산가 대비·오늘 5분봉 흐름"""
+    path = "/v8/finance/chart/" + urllib.parse.quote(sym)
+    raw = get_yahoo(path + "?range=1d&interval=5m")["chart"]["result"][0]
     m = raw["meta"]
     q = (raw.get("indicators", {}).get("quote") or [{}])[0]
     pts = [round(c, 2) for c in (q.get("close") or []) if c]
@@ -102,14 +103,24 @@ def _nq_live():
             "pts": pts[-80:], "fetchedAt": int(time.time())}
 
 
-def nq_live():
-    d = cached(("nq_live",), 20, _nq_live)
+def _fut(sym, key):
+    try:
+        d = cached((key,), 20, lambda: _fut_live(sym))
+    except Exception:  # noqa: BLE001
+        d = None
     if d:
-        if d["fetchedAt"] - (_keep.get("nq_live") or {}).get("fetchedAt", 0) > 300:
-            keep("nq_live", d)
+        if d["fetchedAt"] - (_keep.get(key) or {}).get("fetchedAt", 0) > 300:
+            keep(key, d)
         return d
-    old = _keep.get("nq_live")
-    return {**old, "stale": True} if old else {"error": "나스닥 선물 시세를 불러오지 못했습니다"}
+    old = _keep.get(key)
+    return {**old, "stale": True} if old else None
+
+
+def nq_live():
+    """상단 바: 나스닥 선물 + 다우 선물(dow)"""
+    dow = _pool.submit(_fut, "YM=F", "ym_live")
+    d = _fut("NQ=F", "nq_live") or {"error": "나스닥 선물 시세를 불러오지 못했습니다"}
+    return {**d, "dow": dow.result()}
 
 
 def get_text(url, timeout=15):
@@ -3322,7 +3333,7 @@ US_NIGHT = {
     "macro": [("^TNX", "미 10년물 금리"), ("KRW=X", "원/달러 환율"), ("DX-Y.NYB", "달러 인덱스"),
               ("CL=F", "WTI 유가"), ("GC=F", "금"), ("BTC-USD", "비트코인")],
     # 보유종목 매도 알림용 선행지표 (교육자료: 나스닥 선물·유럽 증시)
-    "lead": [("NQ=F", "나스닥 선물"), ("ES=F", "S&P500 선물"), ("^GDAXI", "독일 DAX"), ("^FTSE", "영국 FTSE")],
+    "lead": [("NQ=F", "나스닥 선물"), ("YM=F", "다우 선물"), ("ES=F", "S&P500 선물"), ("^GDAXI", "독일 DAX"), ("^FTSE", "영국 FTSE")],
     # 내일투자종목 아침 판단용: 아시아·유럽 지수
     "world": [("^N225", "일본 니케이"), ("^HSI", "홍콩 항셍"), ("000001.SS", "중국 상해"), ("^TWII", "대만 가권"),
               ("^STOXX50E", "유로스톡스50")],
@@ -3401,7 +3412,7 @@ def _us_night():
 
 # ───────── 미국 연장 거래(프리·애프터·주간거래) 실시간: 지수는 연장 거래가 없어 대표 ETF로 대신 ─────────
 # 나스닥 → QQQ, 필라델피아 반도체 → SOXX, S&P500 → SPY. 등락률은 직전 정규장 종가 대비
-US_EXT = [("QQQ.O", "^IXIC", "나스닥(QQQ)"), ("SOXX.O", "^SOX", "필라델피아 반도체(SOXX)"), ("SPY", "^GSPC", "S&P500(SPY)"),
+US_EXT = [("QQQ.O", "^IXIC", "나스닥(QQQ)"), ("SOXX.O", "^SOX", "필라델피아 반도체(SOXX)"), ("SPY", "^GSPC", "S&P500(SPY)"), ("DIA", "^DJI", "다우(DIA)"),
           ("SKHY.O", "SKHY", "SK하이닉스 ADR(SKHY)")]  # SK하이닉스 미국 상장 ADR
 _US_SES = {"PRE_MARKET": "프리마켓", "AFTER_MARKET": "애프터마켓", "DAY_MARKET": "주간거래", "DAYTIME_MARKET": "주간거래"}
 
@@ -3437,6 +3448,13 @@ def _us_ext():
             "extPrice": num(o.get("overPrice")), "ses": _US_SES.get(ses, ses or ""),
             "extOpen": o.get("overMarketStatus") == "OPEN", "time": o.get("localTradedAt") or x.get("localTradedAt"),
         }
+    try:   # 다우 정규장은 ETF 대신 실제 지수로
+        x = get_json("https://polling.finance.naver.com/api/realtime/worldstock/index/.DJI")["datas"][0]
+        if num(x.get("closePrice")):
+            out["^DJI"] = {**out.get("^DJI", {"ext": None, "extOpen": False, "ses": ""}), "index": num(x["closePrice"]),
+                           "reg": _signed(x.get("fluctuationsRatio"), x.get("compareToPreviousPrice")), "regOpen": x.get("marketStatus") == "OPEN"}
+    except Exception:  # noqa: BLE001
+        pass
     return {"rows": out, "fetchedAt": int(time.time())}
 
 

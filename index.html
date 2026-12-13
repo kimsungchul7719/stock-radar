@@ -57,14 +57,17 @@ a{color:inherit}
 .nqbox svg{width:60px;height:20px}.nqbox svg polyline{fill:none;stroke:#64748b;stroke-width:1.5}
 .nqbox .nqt{font-size:11px;color:var(--ink-3,#64748b)}
 @media (max-width:1400px){.nqbox svg,.nqbox .nqt{display:none}.nqbox{gap:5px;padding:4px 8px}.top .stamp{display:none}}.mstat{white-space:nowrap}
-.usbox{display:grid;grid-template-columns:repeat(6,auto);column-gap:6px;row-gap:0;align-items:baseline;border:1px solid var(--line);border-radius:10px;padding:2px 10px;background:var(--sunk,#f8fafc);font-size:12px;line-height:1.3;white-space:nowrap;flex:none}
+.usbox{display:grid;grid-template-columns:repeat(8,auto);column-gap:6px;row-gap:0;align-items:baseline;border:1px solid var(--line);border-radius:10px;padding:2px 10px;background:var(--sunk,#f8fafc);font-size:12px;line-height:1.3;white-space:nowrap;flex:none}
 .usbox .ul{font-size:11px;font-weight:700;color:var(--ink-3,#64748b)}
 .usbox b{font-variant-numeric:tabular-nums;font-size:12.5px}
 .usbox b.up{color:#dc2626}.usbox b.down{color:#2563eb}
 .usbox .cl{font-size:10.5px;font-weight:600;color:var(--ink-3,#64748b);margin-left:2px}
 /* 좁은 화면: 숨기지 않고 상단 두 번째 줄로 내림 (나스닥 정규장·야간장, 필라 반도체, SK하이닉스 ADR 정규장·야간장) */
-@media (max-width:1100px){header.top{height:auto;flex-wrap:wrap;row-gap:6px;padding-block:6px}.top .usbox{order:99;flex:1 1 100%;justify-content:start;padding:3px 10px}aside.side,.shell .side{top:var(--toph,52px);height:calc(100vh - var(--toph,52px))}}
+@media (max-width:2160px){header.top{height:auto;flex-wrap:wrap;row-gap:6px;padding-block:6px}.top .usbox{order:99;flex:1 1 100%;justify-content:start;padding:3px 10px}aside.side,.shell .side{top:var(--toph,52px);height:calc(100vh - var(--toph,52px))}}
+@media (min-width:1101px) and (max-width:2160px){header.top{gap:6px 10px}.top .topask{flex:0 1 190px!important;width:auto!important;min-width:110px!important;max-width:190px}}
 @media (max-width:640px){.usbox{grid-template-columns:repeat(4,auto)}}
+.futbox{display:grid;grid-template-columns:repeat(3,auto) auto auto;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--sunk,#f8fafc);flex:none}
+.futbox .nqbox{display:grid;grid-template-columns:subgrid;grid-column:1/-1;column-gap:7px;align-items:center;border:0;border-radius:0;padding:1px 10px;line-height:1.35}.futbox .nqbox b{font-size:13px;text-align:right}.futbox .nqbox svg{height:16px}.futbox .nqc{text-align:right}
 .nqbox.flash{animation:nqf .8s}@keyframes nqf{0%{box-shadow:0 0 0 3px rgba(13,148,136,.35)}100%{box-shadow:none}}
 .top{position:sticky;top:0;z-index:30;height:52px;display:flex;align-items:center;gap:14px;padding-inline:20px;background:var(--card);border-bottom:1px solid var(--line)}
 .logo{font-weight:800;color:var(--teal-2);font-size:16px;white-space:nowrap}
@@ -274,7 +277,7 @@ tbody tr.click:hover{background:var(--sunk)}
 .pbdrop{display:flex;align-items:center;gap:6px;justify-content:flex-start}.nrtab th{white-space:normal;max-width:120px}.pbbar{height:8px;border-radius:4px;background:#2563eb;opacity:.75}.pbbar.up{background:#dc2626}
 .haddf{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}
 .haddf .haddl{font-weight:700;font-size:14px;white-space:nowrap}.haddf input{width:100%}.haddf .haddh{font-size:12px;margin:0}
-.rkfind{position:sticky;top:58px;z-index:30;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line-2);border-radius:12px;background:var(--card,#fff);box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.rkfind{position:sticky;top:calc(var(--toph,52px) + 6px);z-index:30;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line-2);border-radius:12px;background:var(--card,#fff);box-shadow:0 4px 14px rgba(0,0,0,.08)}
 .rkfind .rkfl{font-weight:700;font-size:13.5px;white-space:nowrap}
 .rkfind .rkfw{position:relative;flex:1 1 240px;max-width:380px}.rkfind input{width:100%;border:1px solid var(--line);background:var(--sunk);border-radius:9px;padding:8px 12px;font-size:14px}
 .rkfind .rkfm{font-size:12.5px;color:var(--ink-3)}.rkfind .rkfm.bad{color:#dc2626}
@@ -436,6 +439,9 @@ tr.rkhit>td{background:#fef9c3 !important;transition:background .3s}tr.rkhit{out
 .whold[disabled]{border-color:#eab308;background:#fef08a;color:#854d0e;cursor:default}
 .hmkt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--sunk);margin-bottom:12px;font-size:13px;line-height:1.55}
 .hmkt b.sc{font-size:14px}
+.dwbox{width:100%;box-sizing:border-box;margin:0 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:12.5px;line-height:1.6;color:var(--ink-2)}
+.hmkt .dwbox{margin:0}.dwbox small{font-size:11px;color:var(--ink-3)}.dwl{display:flex;gap:8px;align-items:flex-start;margin-top:3px}.dwk{flex:none;color:#fff;font-weight:700;font-size:11px;border-radius:5px;padding:0 7px;margin-top:1px}
+.dwi{display:inline-block;margin-right:14px}.dwi i{font-style:normal;font-size:11px;font-weight:700;color:var(--teal-2)}
 .hmkt .lead{display:flex;flex-wrap:wrap;gap:6px 14px;width:100%;font-size:12px;color:var(--ink-3)}
 .ind{display:inline-flex;align-items:baseline;gap:4px;flex-wrap:wrap;white-space:nowrap;font-size:12px;color:var(--ink-3)}
 .ind b{font-weight:700}.ind i{font-style:normal;font-size:10.5px;font-weight:800;border-radius:999px;padding:0 6px}
@@ -839,8 +845,8 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
   <div class="mkt-seg" id="mktSeg" role="group" aria-label="시장 선택">
     <button data-m="KR" aria-pressed="true">🇰🇷 국내</button><button data-m="US" aria-pressed="false">🇺🇸 미국</button>
   </div>
-  <div class="nqbox" id="nqBox" title="나스닥100 선물 (NQ=F) · 30초마다 갱신 · 전일 정산가 대비" role="status" aria-live="off"><span class="nql">나스닥 선물</span><b id="nqPx">-</b><span id="nqCh" class="nqc">-</span><svg id="nqSp" viewBox="0 0 60 20" preserveAspectRatio="none" aria-hidden="true"></svg><span id="nqT" class="nqt"></span></div>
-  <div class="usbox" id="usBox" role="status" aria-live="off" title="미국 정규장·야간장 실시간 (나스닥=QQQ, 필라델피아 반도체=SOXX 기준, SK하이닉스 ADR=SKHY) · 30초마다 갱신"><span class="ul">나스닥 정규장</span><b id="usNqR">-</b><span class="ul">필라 반도체</span><b id="usSxR">-</b><span class="ul" title="SK하이닉스 미국 상장 ADR (나스닥 SKHY)">SK하이닉스 ADR</span><b id="usHyR">-</b><span class="ul" id="usNqXL">나스닥 연장거래</span><b id="usNqX">-</b><span class="ul" id="usSxXL">필라 연장거래</span><b id="usSxX">-</b><span class="ul" id="usHyXL">SKHY 연장거래</span><b id="usHyX">-</b></div>
+  <div class="futbox"><div class="nqbox" id="nqBox" title="나스닥100 선물 (NQ=F) · 30초마다 갱신 · 전일 정산가 대비" role="status" aria-live="off"><span class="nql">나스닥 선물</span><b id="nqPx">-</b><span id="nqCh" class="nqc">-</span><svg id="nqSp" viewBox="0 0 60 20" preserveAspectRatio="none" aria-hidden="true"></svg><span id="nqT" class="nqt"></span></div><div class="nqbox" id="ymBox" title="다우 선물 (YM=F) · 30초마다 갱신 · 전일 정산가 대비" role="status" aria-live="off"><span class="nql">다우 선물</span><b id="ymPx">-</b><span id="ymCh" class="nqc">-</span><svg id="ymSp" viewBox="0 0 60 20" preserveAspectRatio="none" aria-hidden="true"></svg><span id="ymT" class="nqt"></span></div></div>
+  <div class="usbox" id="usBox" role="status" aria-live="off" title="미국 정규장·야간장 실시간 (나스닥=QQQ, 다우 연장거래=DIA, 필라델피아 반도체=SOXX 기준, SK하이닉스 ADR=SKHY) · 30초마다 갱신"><span class="ul">나스닥 정규장</span><b id="usNqR">-</b><span class="ul" title="다우존스 산업평균지수">다우지수</span><b id="usDjR">-</b><span class="ul">필라 반도체</span><b id="usSxR">-</b><span class="ul" title="SK하이닉스 미국 상장 ADR (나스닥 SKHY)">SK하이닉스 ADR</span><b id="usHyR">-</b><span class="ul" id="usNqXL">나스닥 연장거래</span><b id="usNqX">-</b><span class="ul" id="usDjXL">다우 연장거래</span><b id="usDjX">-</b><span class="ul" id="usSxXL">필라 연장거래</span><b id="usSxX">-</b><span class="ul" id="usHyXL">SKHY 연장거래</span><b id="usHyX">-</b></div>
   <div class="sp"></div>
   <div class="mstat"><span>국내 <b id="stKR">-</b></span>·<span>미국 <b id="stUS">-</b></span></div>
   <form class="topask" id="topAsk" autocomplete="off" role="search"><input id="topAskInput" placeholder="💬 AI에게 질문 (예: 로봇주 추천)  /" aria-label="AI에게 질문"></form>
@@ -3039,16 +3045,17 @@ document.querySelectorAll("#rankCard .tw, #c1Card .tw").forEach(W=>{
   W.addEventListener("scroll",()=>{if(Math.abs(W.scrollLeft-S.scrollLeft)>=1)S.scrollLeft=W.scrollLeft;});
   new ResizeObserver(fit).observe(W);const t=W.querySelector("table");if(t)new ResizeObserver(fit).observe(t);addEventListener("resize",fit);setTimeout(fit,500);});
 /* 모든 화면 상단: 나스닥 선물 실시간 (30초마다). 1% 넘게 움직이면 색 박스로 강조 */
-async function loadNQ(){if(document.hidden)return;let d;try{d=await api("/api/nq-live");}catch{return;}if(!d||d.error)return;
-  const B=document.getElementById("nqBox"),px=document.getElementById("nqPx"),old=px.textContent,c=d.chg*100;
+async function loadNQ(){if(document.hidden)return;let d;try{d=await api("/api/nq-live");}catch{return;}if(!d)return;if(!d.error)futPaint("nq","나스닥100",d);if(d.dow)futPaint("ym","다우",d.dow);}
+function futPaint(k0,name,d){
+  const B=document.getElementById(k0+"Box"),px=document.getElementById(k0+"Px"),old=px.textContent,c=d.chg*100;
   px.textContent=d.price.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
-  document.getElementById("nqCh").textContent=`${c>0?"▲ +":c<0?"▼ ":""}${c.toFixed(2)}%`;
+  document.getElementById(k0+"Ch").textContent=`${c>0?"▲ +":c<0?"▼ ":""}${c.toFixed(2)}%`;
   B.classList.toggle("up",c>0);B.classList.toggle("down",c<0);B.classList.toggle("big",Math.abs(c)>=1);
   const t=d.time?new Date(d.time*1000):null,ago=t?(Date.now()-t)/6e4:0;
-  document.getElementById("nqT").textContent=t?(ago>20?"마감 ":"")+t.toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"}):"";
+  document.getElementById(k0+"T").textContent=t?(ago>20?"마감 ":"")+t.toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"}):"";
   const P=d.pts||[];if(P.length>1){const lo=Math.min(...P,d.prev),hi=Math.max(...P,d.prev),k=v=>hi>lo?20-((v-lo)/(hi-lo))*18-1:10;
-    document.getElementById("nqSp").innerHTML=`<line x1="0" x2="60" y1="${k(d.prev).toFixed(1)}" y2="${k(d.prev).toFixed(1)}" stroke="#cbd5e1" stroke-dasharray="2 2"/><polyline points="${P.map((v,i)=>`${(i/(P.length-1)*60).toFixed(1)},${k(v).toFixed(1)}`).join(" ")}"/>`;}
-  B.title=`나스닥100 선물 ${px.textContent} · 전일 정산가 ${d.prev.toLocaleString("en-US")} 대비 ${c.toFixed(2)}% · ${t?t.toLocaleString("ko-KR"):""}${d.stale?" (지난 값)":""} · 30초마다 갱신`;
+    document.getElementById(k0+"Sp").innerHTML=`<line x1="0" x2="60" y1="${k(d.prev).toFixed(1)}" y2="${k(d.prev).toFixed(1)}" stroke="#cbd5e1" stroke-dasharray="2 2"/><polyline points="${P.map((v,i)=>`${(i/(P.length-1)*60).toFixed(1)},${k(v).toFixed(1)}`).join(" ")}"/>`;}
+  B.title=`${name} 선물 ${px.textContent} · 전일 정산가 ${d.prev.toLocaleString("en-US")} 대비 ${c.toFixed(2)}% · ${t?t.toLocaleString("ko-KR"):""}${d.stale?" (지난 값)":""} · 30초마다 갱신`;
   if(old!=="-"&&old!==px.textContent){B.classList.remove("flash");void B.offsetWidth;B.classList.add("flash");}}
 loadNQ();setInterval(loadNQ,30000);
 /* 모든 화면 상단: 미국 나스닥·필라델피아 반도체 정규장 + 야간장(프리·애프터·오버나이트) 실시간 — 23시간 거래 (30초마다) */
@@ -3065,9 +3072,11 @@ async function loadUSTop(){if(document.hidden)return;let j;try{j=await api("/api
   const q=R["^IXIC"],x=R["^SOX"];
   if(q){put("usNqR",q.reg,!q.regOpen);put("usNqX",q.regOpen?null:q.ext,!q.extOpen);{const L=document.getElementById("usNqXL"),I=usSesInfo(q.ses);L.textContent="나스닥 "+(q.regOpen?"연장거래":I.lab);L.title=I.full;}if(q.regOpen)document.getElementById("usNqX").innerHTML='<span class="cl">정규장 중</span>';}
   if(x){put("usSxR",x.reg,!x.regOpen);put("usSxX",x.regOpen?null:x.ext,!x.extOpen);{const L=document.getElementById("usSxXL"),I=usSesInfo(x.ses);L.textContent="필라 "+(x.regOpen?"연장거래":I.lab);L.title=I.full;}if(x.regOpen)document.getElementById("usSxX").innerHTML='<span class="cl">정규장 중</span>';}
+  const w=R["^DJI"];  // 다우: 정규장은 실제 지수, 연장 거래는 ETF(DIA)
+  if(w){put("usDjR",w.reg,!w.regOpen);if(w.index&&w.reg!=null)document.getElementById("usDjR").insertAdjacentText("afterbegin",w.index.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ");put("usDjX",w.regOpen?null:w.ext,!w.extOpen);{const L=document.getElementById("usDjXL"),I=usSesInfo(w.ses);L.textContent="다우 "+(w.regOpen?"연장거래":I.lab);L.title=I.full;}if(w.regOpen)document.getElementById("usDjX").innerHTML='<span class="cl">정규장 중</span>';}
   const y=R.SKHY;  // SK하이닉스 ADR (나스닥 SKHY)
   if(y){put("usHyR",y.reg,!y.regOpen,null,y.price);put("usHyX",y.regOpen?null:y.ext,!y.extOpen,null,y.extPrice);{const L=document.getElementById("usHyXL"),I=usSesInfo(y.ses);L.textContent="SKHY "+(y.regOpen?"연장거래":I.lab);L.title=I.full;}if(y.regOpen)document.getElementById("usHyX").innerHTML='<span class="cl">정규장 중</span>';}
-  const t=q&&q.time?new Date(q.time):null;document.getElementById("usBox").title=`미국 정규장·${q?usSesInfo(q.ses).full:"연장 거래"} 실시간 (나스닥=QQQ, 필라델피아 반도체=SOXX 기준, SK하이닉스 ADR=SKHY) · ${t?t.toLocaleString("ko-KR"):""} · 30초마다 갱신`;}
+  const t=q&&q.time?new Date(q.time):null;document.getElementById("usBox").title=`미국 정규장·${q?usSesInfo(q.ses).full:"연장 거래"} 실시간 (나스닥=QQQ, 다우 연장거래=DIA, 필라델피아 반도체=SOXX 기준, SK하이닉스 ADR=SKHY) · ${t?t.toLocaleString("ko-KR"):""} · 30초마다 갱신`;}
 loadUSTop();setInterval(loadUSTop,30000);
 // 상단 줄이 두 줄로 늘어나면 왼쪽 메뉴(고정)가 그 아래에서 시작하도록 높이 전달
 {const T=document.querySelector("header.top");if(T&&"ResizeObserver" in window)new ResizeObserver(()=>document.documentElement.style.setProperty("--toph",T.offsetHeight+"px")).observe(T);}
@@ -3796,11 +3805,11 @@ function delHold(id){const i=hold.findIndex(h=>h.id===+id);if(i<0)return;const h
 // 해외 선행지표 → 시나리오 (교육자료 3장 매트릭스)
 function mktCtx(){if(!USN)return null;
   const all=[...(USN.index||[]),...(USN.macro||[]),...(USN.lead||[])],by=s=>all.find(x=>x.symbol===s),pc=x=>x?x.chg*100:null;
-  const t=by("^TNX"),c={nq:pc(by("^IXIC")),nqf:pc(by("NQ=F")),sox:pc(by("^SOX")),fx:pc(by("KRW=X")),fxv:by("KRW=X")?.price,dax:pc(by("^GDAXI")),ftse:pc(by("^FTSE")),vix:by("^VIX")?.price,tnx:t?.price,bp:t?(t.price-t.prev)*100:null};
+  const t=by("^TNX"),c={nq:pc(by("^IXIC")),nqf:pc(by("NQ=F")),dow:pc(by("^DJI")),ymf:pc(by("YM=F")),sox:pc(by("^SOX")),fx:pc(by("KRW=X")),fxv:by("KRW=X")?.price,dax:pc(by("^GDAXI")),ftse:pc(by("^FTSE")),vix:by("^VIX")?.price,tnx:t?.price,bp:t?(t.price-t.prev)*100:null};
   c.carry=CARRY;
   // 미국 정규장이 닫혀 있으면 마감 등락률에 연장 거래(프리·애프터·주간거래) 움직임을 더해 '실시간' 값으로 씀
-  c.nqC=c.nq;c.soxC=c.sox;
-  for(const [k,idx] of [["nq","^IXIC"],["sox","^SOX"]]){const e=USX&&USX.rows&&USX.rows[idx];
+  c.nqC=c.nq;c.soxC=c.sox;c.dowC=c.dow;
+  for(const [k,idx] of [["nq","^IXIC"],["sox","^SOX"],["dow","^DJI"]]){const e=USX&&USX.rows&&USX.rows[idx];
     if(e&&!e.regOpen&&e.ext!=null&&c[k]!=null){c[k]=((1+c[k]/100)*(1+e.ext/100)-1)*100;c[k+"X"]=e;}}
   const v=k=>c[k]??0;
   if(v("nq")>=1.2&&v("nqf")<=-.3)c.sc={k:"D",risk:2,name:"갭상승 후 차익실현 (전강후약)",act:"시초가 갭상승 구간에서 분할 익절. 아침 고점 추격 매수 금지"};
@@ -4024,10 +4033,28 @@ function renderHoldMkt(){const el=document.getElementById("holdMkt");if(!el)retu
   if(!c){el.innerHTML='<span class="muted">해외 선행지표를 불러오는 중…</span>';return;}
   const it=(n,v,t)=>v==null?"":`<span>${n} <b class="${cls(v)}">${t??fmtPct(v,false)}</b></span>`;
   el.innerHTML=exitHtml(c)+`<span>${mktWhen().lab} 시나리오 <b class="sc">${c.sc.k.replace("-","")}. ${esc(c.sc.name)}</b> — ${esc(c.sc.act)}</span>
-    <div class="lead">${indChips(["nq","nqf","sox","bp","fx","dax","ftse","vix","fs","k2"],c)}</div>`;}
+    <div class="lead">${indChips(["nq","nqf","dow","ymf","sox","bp","fx","dax","ftse","vix","fs","k2"],c)}</div>${dowHtml(dowView(c),true)}`;}
+/* 다우지수 → 영향받는 국내 업종 호재/악재. 다우 등락률과 같은 업종의 미국 섹터 ETF 등락률을 평균해 ±0.3% 기준으로 판정
+   (다우는 금융·산업재·헬스케어·소비재 대형주 비중이 커서 나스닥과 다르게 움직임. 반도체는 필라델피아 반도체로 따로 봄) */
+const DOW_SEC=[{n:"금융(은행·증권·보험)",e:["XLF"],w:"골드만삭스·JP모건·비자",r:/금융|은행|보험|증권|지주$|생명$|화재$/},
+  {n:"조선·방산·기계·전력기기",e:["XLI"],w:"캐터필러·보잉·하니웰",r:/조선|방산|방위|기계|전력|변압|전선|에어로|중공업|일렉트릭|ELECTRIC|로봇/},
+  {n:"IT서비스·소프트웨어",e:["XLK"],w:"마이크로소프트·IBM·세일즈포스",r:/소프트웨어|IT서비스|플랫폼|인터넷|보안|에스디에스/},
+  {n:"제약·바이오",e:["XLV"],w:"유나이티드헬스·암젠·존슨앤드존슨",r:/바이오|제약|헬스|의료/},
+  {n:"소비재(화장품·식품·유통)",e:["XLY","XLP"],w:"홈디포·월마트·코카콜라",r:/화장품|뷰티|식품|음식|유통|백화점|의류|면세/},
+  {n:"철강·화학·소재",e:["XLB"],w:"셔윈윌리엄스",r:/철강|화학|비철|소재/},
+  {n:"정유·에너지",e:["XLE"],w:"셰브론",r:/정유|석유|에너지/}];
+function dowView(c){if(!c||c.dow==null||!USN)return null;const S=USN.sector||[];
+  const rows=DOW_SEC.map(x=>{const v=x.e.map(e=>S.find(y=>y.symbol===e)).filter(y=>y&&y.chg!=null).map(y=>y.chg*100);if(!v.length)return null;
+    const ch=v.reduce((a,b)=>a+b,0)/v.length,s=(ch+c.dow)/2;return {n:x.n,w:x.w,ch,s,t:s>=.3?1:s<=-.3?-1:0};}).filter(Boolean).sort((a,b)=>b.s-a.s);
+  return rows.length?{dow:c.dow,ymf:c.ymf,ses:c.dowX?c.dowX.ses:"",rows}:null;}
+function dowHtml(V,mine){if(!V||!V.rows)return "";const p=x=>fmtPct(x,false);
+  // 보유종목은 첫 번째로 맞는 업종 한 곳에만 표시 (반도체는 필라델피아 반도체 지표로 보므로 제외)
+  const own={};if(mine)for(const s of new Set(hold.filter(h=>h.sell==null&&isKR(h.s)).map(h=>h.s))){if(secKind(s)==="semi")continue;const k=(SECTOR_OF[s]||"")+" "+nameOf(s),g=DOW_SEC.find(x=>x.r.test(k));if(g)(own[g.n]=own[g.n]||[]).push(nameOf(s));}
+  const L=(t,lab,col)=>{const R=V.rows.filter(r=>r.t===t);if(t<0)R.reverse();return R.length?`<div class="dwl"><span class="dwk" style="background:${col}">${lab}</span><span>${R.map(r=>`<span class="dwi" title="${esc(`미국 같은 업종 ${p(r.ch)} · 다우 ${p(V.dow)} → 평균 ${p(r.s)} (다우 구성 종목 예: ${r.w})`)}">${esc(r.n)} <b class="${cls(r.ch)}">${p(r.ch)}</b>${own[r.n]?` <i>내 종목: ${own[r.n].map(esc).join("·")}</i>`:""}</span>`).join("")}</span></div>`:"";};
+  return `<div class="dwbox"><div><b>🏛 다우지수 영향 업종</b> · 다우 <b class="${cls(V.dow)}">${p(V.dow)}</b>${V.ses?`<small>(${esc(V.ses)} 포함)</small>`:""}${V.ymf!=null?` · 다우 선물 <b class="${cls(V.ymf)}">${p(V.ymf)}</b>`:""}</div>${L(1,"호재","#dc2626")}${L(-1,"악재","#2563eb")}${L(0,"중립","#64748b")}<small>업종 옆 숫자는 미국 같은 업종의 정규장 등락률 · 다우와 평균해 +0.3% 이상 호재, −0.3% 이하 악재 · 반도체는 필라 반도체로 판단</small></div>`;}
 // 선행지표 칩: 값 · 위험/안정 · 기준값. 섹터에 따라 같은 지표의 위험 방향이 다름 (예: 환율 상승은 대형주엔 위험, 수출주엔 안정)
 function indOf(key,c,k){const v=c[key],pf=x=>fmtPct(x,false),T=USN&&USN.tech?USN.tech.find(x=>x.symbol==="TSLA"):null;
-  const D={nq:[c.nqX?`나스닥 실시간(${c.nqX.ses} 포함)`:"나스닥(전일)",v,x=>x<=-1,"−1% 이하"],nqf:["나스닥 선물 실시간",v,x=>x<=-.3,"−0.3% 이하"],sox:[c.soxX?`필라델피아 반도체 실시간(${c.soxX.ses} 포함)`:"필라델피아 반도체",v,x=>x<=-1.5,"−1.5% 이하"],
+  const D={nq:[c.nqX?`나스닥 실시간(${c.nqX.ses} 포함)`:"나스닥(전일)",v,x=>x<=-1,"−1% 이하"],nqf:["나스닥 선물 실시간",v,x=>x<=-.3,"−0.3% 이하"],dow:[c.dowX?`다우 실시간(${c.dowX.ses} 포함)`:"다우지수",v,x=>x<=-1,"−1% 이하"],ymf:["다우 선물 실시간",v,x=>x<=-.3,"−0.3% 이하"],sox:[c.soxX?`필라델피아 반도체 실시간(${c.soxX.ses} 포함)`:"필라델피아 반도체",v,x=>x<=-1.5,"−1.5% 이하"],
     dax:["독일 DAX",v,x=>x<=-1,"−1% 이하"],ftse:["영국 FTSE",v,x=>x<=-1,"−1% 이하"],tsla:["테슬라",T?T.chg*100:null,x=>x<=-3,"−3% 이하"],k2:["코스피200 선물",c.k2,x=>x<=-1.5,"−1.5% 이하"]};
   if(D[key]){const [n,x,bad,base]=D[key];if(x==null)return null;return {n,val:pf(x),risk:bad(x),base};}
   if(key==="bp"){if(c.bp==null)return null;const fin=k==="fin";return {n:"미 10년물",val:`${c.tnx.toFixed(2)}% (${c.bp>=0?"+":""}${c.bp.toFixed(0)}bp)`,risk:fin?c.bp<=-6:c.bp>=6,base:fin?"−6bp 이하":"+6bp 이상"};}
@@ -6890,7 +6917,7 @@ async function tmRun(auto){if(TMX.busy)return;TMX.busy=true;const u=auto?"watch"
       rows=rows.map(r=>{const d=u==="all"?tmD(r.s):wdata[r.s];return tmScore(r.s,d,X.W[codeOf(r.s)],X,ctx);});rows.sort((a,b)=>b.total-a.total||(b.P.candle-a.P.candle));}
     if(auto&&TMX.uni!=="watch"){/* 자동 확정은 관심종목 기준으로만 저장, 화면의 전체종목 순위는 그대로 */}
     else{TMX.rows=rows;TMX.ru=u;TMX.at=Date.now();}if(!auto&&u==="watch"&&syms.length&&rows.length<syms.length*0.8)setTimeout(()=>{if(view==="tmr"&&!TMX.day)tmRun(false);},5000);  // 관심종목 시세가 아직 덜 불러와졌으면 잠시 뒤 다시
-    TMX.ctx=ctx?{nqf:ctx.nqf,nq:ctx.nq,sox:ctx.sox,sc:ctx.sc&&ctx.sc.name,world:ctx.world,dax:ctx.dax,mn:TMX.mnTop||[],usT:USN&&USN.marketTime}:null;if(!(auto&&TMX.uni!=="watch"))TMX.miss=syms.length-rows.length;
+    TMX.ctx=ctx?{nqf:ctx.nqf,nq:ctx.nq,sox:ctx.sox,dow:ctx.dow,ymf:ctx.ymf,dv:dowView(ctx),sc:ctx.sc&&ctx.sc.name,world:ctx.world,dax:ctx.dax,mn:TMX.mnTop||[],usT:USN&&USN.marketTime}:null;if(!(auto&&TMX.uni!=="watch"))TMX.miss=syms.length-rows.length;
     if(auto){const key=todayKST().replace(/-/g,"")+(auto==="am"?"a":"");
       TMH[key]={t:Date.now(),ctx:TMX.ctx,rows:rows.map(r=>({s:r.s,code:r.code,name:r.name,price:r.price,open:r.open,high:r.high,low:r.low,chgPct:r.chgPct,vx:r.vx,ck:r.ck,P:r.P,total:r.total,why:r.why,minus:r.minus,sec:r.sec,memo:r.memo,grade:r.grade}))};
       tmKeys().slice(30).forEach(k=>delete TMH[k]);store.set("tmHist",TMH);TMX.day=key;
@@ -6920,7 +6947,7 @@ function tmRender(){const B=document.getElementById("tmBody");if(!B)return;
   tmRenderStat(TMX.busy?"분석 중…":snap?`${tmLab(TMX.day)} ${new Date(snap.t).toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hour12:false})} 확정 · ${rows.length}종목`:TMX.at&&rows?`${new Date(TMX.at).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} 기준 · ${TMX.uni==="all"?`전체종목(거래대금 상위) ${rows0.length}종목 중 상위 ${rows.length}종목`:`국내 관심종목 ${rows.length}종목`}${TMX.miss?` (분석 대기 ${TMX.miss})`:""}`:"");
   if(!rows){B.innerHTML=`<div class="empty">${TMX.uni==="all"?"전체종목(거래대금 상위 200)을 분석하고 있습니다… 처음엔 30초쯤 걸립니다.":"관심종목을 분석하고 있습니다…"}</div>`;return;}
   if(!rows.length){B.innerHTML=`<div class="empty">순위를 매길 국내 관심종목이 없습니다. 관심종목 시세를 불러온 뒤 다시 눌러 주세요.</div>`;return;}
-  const ctxTxt=ctx?`<p class="sub" style="margin:0 0 8px">선행지표: 나스닥 선물 <b class="${cls(ctx.nqf)}">${ctx.nqf!=null?fmtPct(ctx.nqf,false):"-"}</b> · 나스닥 <b class="${cls(ctx.nq)}">${ctx.nq!=null?fmtPct(ctx.nq,false):"-"}</b> · 필라 반도체 <b class="${cls(ctx.sox)}">${ctx.sox!=null?fmtPct(ctx.sox,false):"-"}</b>${ctx.sc?` · 시나리오: ${esc(ctx.sc)}`:""}${ctx.usT?` <span class="cd" style="display:inline">(미국 정규장 ${new Date(ctx.usT*1000).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})} 기준)</span>`:""}</p>${ctx.world&&ctx.world.length?`<p class="sub" style="margin:0 0 6px">아시아·유럽: ${ctx.world.map(w=>`${esc(w.n)} <b class="${cls(w.c)}">${fmtPct(w.c,false)}</b>`).join(" · ")}${ctx.dax!=null?` · 독일 DAX <b class="${cls(ctx.dax)}">${fmtPct(ctx.dax,false)}</b>`:""}</p>`:""}${tmAmNote()}${ctx.mn&&ctx.mn.length?`<div class="sub" style="margin:0 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--sunk)"><b>🌙 전날 장 마감 뒤 주요 뉴스</b>${ctx.mn.map(m=>`<div style="margin-top:3px">${m.u?"🚨 ":""}<span style="color:${m.tone==="good"?"#dc2626":m.tone==="bad"?"#2563eb":"var(--ink-2)"};font-weight:600">${m.tone==="good"?"호재":m.tone==="bad"?"악재":"주요"}</span> ${new Date(m.ts*1000).toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hour12:false})} ${esc(m.t)}</div>`).join("")}</div>`:""}`:"";
+  const ctxTxt=ctx?`<p class="sub" style="margin:0 0 8px">선행지표: 나스닥 선물 <b class="${cls(ctx.nqf)}">${ctx.nqf!=null?fmtPct(ctx.nqf,false):"-"}</b> · 나스닥 <b class="${cls(ctx.nq)}">${ctx.nq!=null?fmtPct(ctx.nq,false):"-"}</b> · 필라 반도체 <b class="${cls(ctx.sox)}">${ctx.sox!=null?fmtPct(ctx.sox,false):"-"}</b>${ctx.dow!=null?` · 다우 <b class="${cls(ctx.dow)}">${fmtPct(ctx.dow,false)}</b>`:""}${ctx.ymf!=null?` · 다우 선물 <b class="${cls(ctx.ymf)}">${fmtPct(ctx.ymf,false)}</b>`:""}${ctx.sc?` · 시나리오: ${esc(ctx.sc)}`:""}${ctx.usT?` <span class="cd" style="display:inline">(미국 정규장 ${new Date(ctx.usT*1000).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})} 기준)</span>`:""}</p>${ctx.world&&ctx.world.length?`<p class="sub" style="margin:0 0 6px">아시아·유럽: ${ctx.world.map(w=>`${esc(w.n)} <b class="${cls(w.c)}">${fmtPct(w.c,false)}</b>`).join(" · ")}${ctx.dax!=null?` · 독일 DAX <b class="${cls(ctx.dax)}">${fmtPct(ctx.dax,false)}</b>`:""}</p>`:""}${dowHtml(ctx.dv)}${tmAmNote()}${ctx.mn&&ctx.mn.length?`<div class="sub" style="margin:0 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--sunk)"><b>🌙 전날 장 마감 뒤 주요 뉴스</b>${ctx.mn.map(m=>`<div style="margin-top:3px">${m.u?"🚨 ":""}<span style="color:${m.tone==="good"?"#dc2626":m.tone==="bad"?"#2563eb":"var(--ink-2)"};font-weight:600">${m.tone==="good"?"호재":m.tone==="bad"?"악재":"주요"}</span> ${new Date(m.ts*1000).toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hour12:false})} ${esc(m.t)}</div>`).join("")}</div>`:""}`:"";
   const bar=(v,mx)=>`<span title="${v}점" style="display:inline-block;min-width:26px;text-align:right;font-weight:700;color:${v>0?"#dc2626":v<0?"#2563eb":"var(--ink-3)"}">${v>0?"+":""}${v}</span>`;
   const gc=g=>g==="상승 유력"?"background:#dc2626;color:#fff":g==="상승 기대"?"background:#fee2e2;color:#b91c1c":g==="관망"?"background:#f1f5f9;color:#475569":"background:#dbeafe;color:#1d4ed8";
   B.innerHTML=ctxTxt+`<div class="tw"><table class="grptbl"><thead><tr><th class="l">#</th><th class="l">종목 <span style="font-weight:400;font-size:11px">· 섹터 / 주요 제품·특징</span></th><th>내일 점수</th><th class="l">오늘 캔들<br><span style="font-weight:400;font-size:11px">7일전 ~ 오늘 등락률</span></th><th>현재가 · 등락</th><th title="캔들·거래량·추세·주도주·선행지표·수급·기업가치·3개월 고저 위치·공시뉴스">캔들 · 거래량 · 추세<br>주도주 · 선행 · 수급<br>가치 · 3개월위치 · 공시뉴스</th><th class="l">근거</th></tr></thead><tbody>${rows.map((r,i)=>{const s=r.s,h=holdOf(s);
