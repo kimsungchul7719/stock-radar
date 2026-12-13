@@ -2703,6 +2703,58 @@ def fund(symbol):
     return cached(("fund", symbol), 3600 * 6, run)
 
 
+# ───────── 배당기준일 (거래소 공시 본문에서 읽음) ─────────
+def _div_recs(code):
+    """최근 14개월 배당 공시 → [{rec 기준일, amt 1주당 배당금, pay 지급 예정일}] (자회사 공시·주주총회용 기준일은 제외)"""
+    base = f"https://m.stock.naver.com/api/stock/{code[:5]}0/disclosure"  # 우선주 공시는 보통주 쪽에 올라옴
+    pref = code[5] != "0"
+    since = (dt.datetime.now(KST) - dt.timedelta(days=430)).strftime("%Y-%m-%d")
+    hit = []
+    for p in range(1, 21):
+        L = get_json(f"{base}?pageSize=20&page={p}", "https://m.stock.naver.com/")
+        if not L:
+            break
+        for x in L:
+            ti = x.get("title") or ""
+            if x["datetime"][:10] >= since and "(자회사" not in ti and re.search(r"현물\s*배당|금전분배 결의|기준일 설정", ti):
+                hit.append(x)
+        if L[-1]["datetime"][:10] < since:
+            break
+    out = {}
+    for x in sorted(hit, key=lambda x: x["datetime"]):  # 나중 공시(정정 포함)가 앞 공시를 덮어씀
+        try:
+            j = get_json(f"{base}/{x['disclosureId']}", "https://m.stock.naver.com/")
+        except Exception:  # noqa: BLE001
+            continue
+        s = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", (j.get("disclosure") or {}).get("contents") or "")))
+        if "정정후" in s.replace(" ", "") and "1. 배당구분" in s:
+            s = s[s.rindex("1. 배당구분"):]  # 정정 공시는 앞쪽 정정표를 건너뛰고 본문만
+        if "기준일 설정" in x["title"]:
+            why = re.search(r"설정사유 (.*?)(?: 4\. 기타|$)", s)
+            if not why or not re.search(r"배당|분배", why.group(1)) or "주주총회" in why.group(1):
+                continue
+        m = re.search(r"기준일 (\d{4}-\d\d-\d\d)", s)
+        if not m:
+            continue
+        r = out.setdefault(m.group(1), {"rec": m.group(1), "amt": None, "pay": None})
+        a = re.search(r"1주당 배당금\(원\) 보통주식 ([\d,.]+|-) 종류주식 ([\d,.]+|-)", s)
+        v = (a.group(2) if pref else a.group(1)) if a else None
+        if not a and (g := re.search(r"분배금액\(원\) ([\d,.]+)", s)):
+            v = g.group(1)
+        if v and num(v):
+            r["amt"] = num(v)
+        if q := re.search(r"지급 ?예정일자 (\d{4}-\d\d-\d\d)", s):
+            r["pay"] = q.group(1)
+    return sorted(out.values(), key=lambda r: r["rec"])
+
+
+def div_recs(symbol):
+    try:
+        return cached(("div_recs", symbol), 3600 * 3, lambda: _div_recs(symbol[:6])) or []
+    except Exception:  # noqa: BLE001
+        return []
+
+
 # ───────── 적정주가 (기업가치 지표 여러 개의 중앙값) ─────────
 def _integ(code):
     return cached(("integ", code), 3600 * 6, lambda: get_json(
@@ -3965,6 +4017,9 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/api/fund":
                 syms = [s.strip() for s in (qs.get("symbols", [""])[0]).split(",") if SYMBOL_RE.match(s.strip())][:80]
                 return self._json({"rows": dict(zip(syms, _pool.map(fund, syms)))})
+            if u.path == "/api/kr/div-dates":
+                syms = [s.strip() for s in (qs.get("symbols", [""])[0]).split(",") if re.fullmatch(r"\d{6}\.K[SQ]", s.strip())][:40]
+                return self._json({"rows": dict(zip(syms, _pool.map(div_recs, syms)))})
             if u.path == "/api/kr/tmnews":
                 syms = [s.strip() for s in (qs.get("symbols", [""])[0]).split(",") if SYMBOL_RE.match(s.strip())][:80]
                 return self._json({"rows": dict(zip(syms, _pool.map(tm_news, syms)))})
