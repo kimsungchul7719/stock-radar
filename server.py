@@ -990,7 +990,7 @@ def kr_candle50(market="all", n=50):
 
 # ───────── 상승률 변동폭순위50: 10초 새 등락률이 갑자기 크게 바뀐 종목 (아침 8시 ~ 저녁 8시, 5초마다 전 종목 표본) ─────────
 JUMP_ALERT = 2.0     # 10초 새 등락률이 ±2%p 넘게 바뀌면 긴급 경보 후보
-_jump = {"hist": {}, "rows": [], "events": [], "at": 0, "ses": None, "open": {"day": None, "pre": {}, "krx": {}}}
+_jump = {"hist": {}, "rows": [], "all": {}, "extra": {}, "events": [], "at": 0, "ses": None, "open": {"day": None, "pre": {}, "krx": {}}}
 JUMP_OPEN = 3.0      # 장 시작(08:00 NXT·09:00 정규장) 5분 안에 전날 종가보다 +3% 이상이면 '시작 급등'
 JUMP_OPEN_MIN = 5    # 시작 뒤 몇 분까지를 '시작'으로 볼지
 
@@ -1089,9 +1089,10 @@ def _jump_tick():
     if n.weekday() >= 5 or not (480 <= m <= 1200):
         return
     uni = _jump_universe()
-    codes = list(uni)
-    if not codes:
+    if not uni:
         return
+    both = {**_jump["extra"], **uni}   # extra: 감시 목록엔 없지만 관심종목이라 함께 보는 종목 (전체 순위·경보엔 안 들어감)
+    codes = list(both)
 
     def get(chunk):
         try:
@@ -1110,12 +1111,12 @@ def _jump_tick():
         for x in datas:
             code = x.get("itemCode")
             px = _jump_px(x, m)
-            if not code or not px or code not in uni:
+            if not code or not px or code not in both:
                 continue
             p, chg, ses = px
             ses_seen.add(ses)
             st = 480 if ses == "pre" else 540 if ses == "krx" else None
-            if st is not None and st <= m < st + JUMP_OPEN_MIN:   # 장 시작 5분: 첫 가격·최고 등락률 기록
+            if st is not None and code in uni and st <= m < st + JUMP_OPEN_MIN:   # 장 시작 5분: 첫 가격·최고 등락률 기록
                 rec = O[ses].get(code)
                 if rec is None:
                     O[ses][code] = {"first": chg, "peak": chg, "low": chg, "last": chg, "p0": p, "p": p}
@@ -1130,13 +1131,14 @@ def _jump_tick():
                 continue
             old60 = next((s for s in reversed(h) if now - s[0] >= 55), None)
             d10 = chg - old10[2]
-            r = {**uni[code], "price": p, "chgPct": chg, "ses": ses, "d10": d10, "from": old10[1],
+            r = {**both[code], "price": p, "chgPct": chg, "ses": ses, "d10": d10, "from": old10[1],
                  "secs": round(now - old10[0]), "d60": (chg - old60[2]) if old60 else None}
             rows.append(r)
-            if abs(d10) >= JUMP_ALERT:
+            if abs(d10) >= JUMP_ALERT and code in uni:
                 events.append({**r, "t": int(now)})
         rows.sort(key=lambda r: abs(r["d10"]), reverse=True)
-        _jump["rows"] = [r for r in rows if r["d10"]][:50]
+        _jump["all"] = {r["code"]: r for r in rows}
+        _jump["rows"] = [r for r in rows if r["d10"] and r["code"] in uni][:50]
         _jump["events"] = [e for e in _jump["events"] if now - e["t"] <= 180] + events
         _jump["at"] = int(now)
         _jump["ses"] = "after" if "after" in ses_seen else "pre" if "pre" in ses_seen else "krx" if ses_seen else None
@@ -1144,14 +1146,100 @@ def _jump_tick():
             del H[code]
 
 
-def kr_jump():
+def _jump_meta(codes):
+    d = cached(("kr_market_rows",), 60, _kr_market_rows) or {"rows": []}
+    ind, want = kr_ind_map(), set(codes)
+    return {r["code"]: {**{k: r[k] for k in ("code", "name", "market", "symbol", "tradeValue", "volume")}, "ind": ind.get(r["code"])}
+            for r in d["rows"] if r["code"] in want}
+
+
+def _last_trade_day():
+    """시세에 찍힌 마지막 거래일 (평일 휴장일에도 맞음)"""
+    d = cached(("kr_market_rows",), 60, _kr_market_rows) or {"rows": []}
+    return next((r["tday"] for r in d["rows"] if r["code"] == "005930" and r.get("tday")), None) or _latest_day()
+
+
+def _jump_snap_day():
+    """장이 닫혀 있으면(주말·휴일·밤·아침 8시 전) 대신 보여줄 마지막 거래일, 장중이면 None"""
+    n = dt.datetime.now(KST)
+    m, day = n.hour * 60 + n.minute, _last_trade_day()
+    if n.weekday() < 5 and 480 <= m <= 1200 and not (m >= 545 and day and day < n.strftime("%Y%m%d")):
+        return None
+    return day
+
+
+def _jump_min(code, day, prev):
+    """그날 1분봉(09:00~20:00)에서 1분 새 등락률이 가장 크게 오른 순간·내린 순간 (%p, 전날 종가 기준)"""
+    def load():
+        try:
+            return get_json(f"https://api.stock.naver.com/chart/domestic/item/{code}/minute"
+                            f"?startDateTime={day}0800&endDateTime={day}2000", "https://m.stock.naver.com/") or None
+        except Exception:  # noqa: BLE001
+            return None
+    up = down = last = None
+    for b in load() or []:
+        t = str(b.get("localDateTime") or "")
+        c, o = num(b.get("currentPrice")), num(b.get("openPrice"))
+        if t[:8] != day or not c or not o:
+            continue
+        mi = int(t[8:10]) * 60 + int(t[10:12])
+        base = last[1] if last and mi - last[0] == 1 else o   # 바로 앞 1분이 비었으면 그 1분 안의 시가와 비교
+        last = (mi, c)
+        if c * (num(b.get("accumulatedTradingVolume")) or 0) < 1e7:   # 1천만원도 안 되는 거래로 튄 가격은 뺌
+            continue
+        x = {"d": round((c - base) / prev * 100, 2), "t": t[8:10] + ":" + t[10:12], "from": base, "to": c}
+        if x["d"] > 0 and (not up or x["d"] > up["d"]):
+            up = x
+        if x["d"] < 0 and (not down or x["d"] < down["d"]):
+            down = x
+    return {"up": up, "down": down} if last else None
+
+
+_jump_day_lock = threading.Lock()
+_jump_day_c = {}
+
+
+def kr_jump_day(codes=()):
+    """장이 닫혔을 때 상승률 변동폭순위: 마지막 거래일 하루 중 1분 새 최대 변동폭. codes = 관심종목 (감시 목록에 없어도 포함)"""
+    day = _last_trade_day()
+    d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    if not d or not day:
+        return {"error": "시세를 불러오지 못했습니다"}
+    uni = _jump_universe()
+    meta = {**_jump_meta(codes), **uni}
+    px = {r["code"]: r for r in d["rows"]}
+    with _jump_day_lock:
+        for k in [k for k in _jump_day_c if k[1] != day]:
+            del _jump_day_c[k]
+        need = [c for c in meta if (c, day) not in _jump_day_c and c in px]
+
+        def one(c):
+            r = px[c]
+            return c, _jump_min(c, day, r["price"] / (1 + r["chgPct"] / 100))
+        for c, v in _pool.map(one, need):
+            if v:
+                _jump_day_c[(c, day)] = v
+    rows = []
+    for c, r in meta.items():
+        v = _jump_day_c.get((c, day))
+        if v and c in px and (v["up"] or v["down"]):
+            rows.append({**r, **v, "price": px[c]["price"], "chgPct": px[c]["chgPct"], "basis": px[c].get("basis"),
+                         "late": px[c].get("late"), "uni": c in uni})
+    return {"rows": rows, "day": day, "total": len(uni), "fetchedAt": int(time.time())}
+
+
+def kr_jump(codes=()):
     kr_leaders()
+    if codes:
+        uni0 = _jump_universe()
+        _jump["extra"] = {c: r for c, r in _jump_meta(codes).items() if c not in uni0}
     _jump_universe()   # 캐시를 먼저 채워 둬서 잠금 안에서 오래 기다리지 않게
     with _jump_lock:
         today = dt.datetime.now(KST).strftime("%Y%m%d")
         op = {s: _jump_open_list(s, today) for s in ("pre", "krx")}
         opd = {s: _jump_open_list(s, today, True) for s in ("pre", "krx")}
-        return {"rows": list(_jump["rows"]), "events": list(_jump["events"]), "at": _jump["at"], "fetchedAt": _jump["at"],
+        mine = sorted((_jump["all"][c] for c in codes if c in _jump["all"]), key=lambda r: abs(r["d10"]), reverse=True)
+        return {"rows": list(_jump["rows"]), "mine": mine, "snap": _jump_snap_day(), "events": list(_jump["events"]), "at": _jump["at"], "fetchedAt": _jump["at"],
                 "ses": _jump["ses"], "alert": JUMP_ALERT, "day": today, "open": op, "openDn": opd, "openPct": JUMP_OPEN, "openMin": JUMP_OPEN_MIN}
 
 
@@ -1539,8 +1627,8 @@ def kr_low3m(syms):
             "fetchedAt": int(time.time())}
 
 
-def kr_watch_rank(codes, market="all"):
-    """관심종목만 골라 등락률 순서로"""
+def kr_watch_rank(codes, market="all", candle=False):
+    """관심종목만 골라 등락률 순서로. candle=True(캔들챠트순위)면 지금 열린 장 캔들과, 들어가 있는 순위100 이름을 함께"""
     d = cached(("kr_market_rows",), 60, _kr_market_rows)
     if not d:
         return {"error": "순위를 불러오지 못했습니다"}
@@ -1548,7 +1636,10 @@ def kr_watch_rank(codes, market="all"):
     pool = [r for r in d["rows"] if r["code"] in want and (market not in ("KOSPI", "KOSDAQ") or r["market"] == market)]
     ind = kr_ind_map()
     rows = _with_prev_days(_with_streak(sorted(({**r, "ind": ind.get(r["code"])} for r in pool), key=lambda r: r["chgPct"], reverse=True)))
-    rows = _with_ohlc(rows)
+    rows = _with_ohlc(rows, live=candle)
+    if candle:
+        top = {name: {r["code"] for r in _kr_rank(key, market).get("rows") or []} for key, name in CANDLE_SRC.values()}
+        rows = [{**r, "src": [n for n, cs in top.items() if r["code"] in cs]} for r in rows]
     return {"rows": rows, "total": len(pool), "fetchedAt": d["fetchedAt"]}
 
 
@@ -4104,7 +4195,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(nq_live())
             if u.path == "/api/kr/watch-rank":
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:400]
-                return self._json(kr_watch_rank(codes, qs.get("market", ["all"])[0]))
+                return self._json(kr_watch_rank(codes, qs.get("market", ["all"])[0], qs.get("candle", ["0"])[0] == "1"))
             if u.path == "/api/kr/nxt":
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:300]
                 return self._json(kr_nxt_universe(codes))
@@ -4118,7 +4209,9 @@ class Handler(SimpleHTTPRequestHandler):
                 m = _ohlc_map(codes, qs.get("live", [""])[0] == "1")
                 return self._json({"rows": m, "fetchedAt": int(time.time()), "open": _krx_open_now()})
             if u.path == "/api/kr/jump":  # 상승률 변동폭순위50
-                return self._json(kr_jump())
+                return self._json(kr_jump([c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:400]))
+            if u.path == "/api/kr/jump-day":  # 장이 닫혔을 때: 마지막 거래일 1분 최대 변동폭
+                return self._json(kr_jump_day([c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:400]))
             if u.path == "/api/kr/low3m":  # 최저가근접순위: 관심종목의 3개월 최저가
                 syms = [x for x in qs.get("syms", [""])[0].split(",") if re.match(r"^[0-9A-Z]{6}\.(KS|KQ)$", x)][:300]
                 if qs.get("all", [""])[0] == "1":
