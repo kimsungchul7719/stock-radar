@@ -1152,7 +1152,7 @@ def _jump_px(x, m):
         fr = num(o.get("fluctuationsRatio"))
         if (o.get("compareToPreviousPrice") or {}).get("name") in ("FALLING", "LOWER_LIMIT"):
             fr = -abs(fr)
-        return (p, fr, "pre" if o["tradingSessionType"] == "PRE_MARKET" else "after") if p else None
+        return (p, fr, "pre" if o["tradingSessionType"] == "PRE_MARKET" else "after") if p and not _nxt_no_trade(o) else None
     if 540 <= m < 930 and x.get("marketStatus") == "OPEN":
         c = num(x.get("closePriceRaw") or x.get("closePrice"))
         diff = num(x.get("compareToPreviousClosePriceRaw") or x.get("compareToPreviousClosePrice"))
@@ -1795,6 +1795,12 @@ def kr_morning_window():
     return n.weekday() >= 5 or m >= 1200 or m < 540
 
 
+def _nxt_no_trade(o):
+    """오늘 NXT 에서 거래가 막혔거나 체결이 없는 종목 — 네이버가 전날 종가를 NXT 가격으로 보내므로 쓰지 않음 (예: 안랩 12/14)"""
+    traded = num(o.get("openPrice")) or num(o.get("accumulatedTradingVolumeRaw") or o.get("accumulatedTradingVolume"))
+    return not traded and (o.get("tradableStatus") == "stop" or o.get("tradingSessionType") == "AFTER_MARKET")
+
+
 def _kr_quote(codes):
     out, closed = {}, {}
     seen_over = []
@@ -1819,7 +1825,7 @@ def _kr_quote(codes):
                        and nowk.weekday() < 5 and 530 <= nowk.hour * 60 + nowk.minute < 540
                        and (o.get("localTradedAt") or "")[:10] == nowk.strftime("%Y-%m-%d"))
             if (num(o.get("overPrice")) and o.get("tradingSessionType") in ("PRE_MARKET", "AFTER_MARKET")
-                    and (o.get("overMarketStatus") == "OPEN" or pre_gap)):
+                    and (o.get("overMarketStatus") == "OPEN" or pre_gap) and not _nxt_no_trade(o)):
                 # NXT 아침장(08:00~08:50)·저녁장(15:30~20:00)이 열려 있으면 그 실시간 가격.
                 # 아침장이 끝난 08:50~09:00 은 정규장 시작 전까지 아침장 마지막 가격을 유지
                 pre = o["tradingSessionType"] == "PRE_MARKET"
@@ -1936,7 +1942,7 @@ def _kr_nxt(codes):
             continue
         for x in (d or {}).get("datas", []):
             o = x.get("overMarketPriceInfo") or {}
-            if o.get("overPrice") and o.get("tradingSessionType") in ("PRE_MARKET", "AFTER_MARKET"):
+            if o.get("overPrice") and o.get("tradingSessionType") in ("PRE_MARKET", "AFTER_MARKET") and not _nxt_no_trade(o):
                 raw[x.get("itemCode")] = (x, o)
     _note_nxt_close([(c, o) for c, (x, o) in raw.items()])
     syms = {c: c + (".KQ" if (x.get("stockExchangeType") or {}).get("code") == "KQ" else ".KS") for c, (x, o) in raw.items()}
