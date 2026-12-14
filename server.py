@@ -1032,6 +1032,12 @@ def _with_prev_days(rows):
             r[key + "Date"] = day
     for r in out:
         _fix_prev_days(r)
+        # 최근 상장한 종목: 상장 첫날은 전날이 없어 등락률은 비우고 종가만 넣음
+        bars = (_cache.get(("krx_daily", sym(r))) or (0, None))[1] or []
+        if 0 < len(bars) < 10:
+            for n in range(1, 8):
+                if r.get(f"d{n}Date") == bars[0][0] and not r.get(f"d{n}"):
+                    r[f"d{n}"] = {"price": bars[0][1], "chgPct": None, "first": True}
     return out
 
 

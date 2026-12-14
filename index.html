@@ -286,11 +286,11 @@ tbody tr.click:hover{background:var(--sunk)}
 tr.rkhit>td{background:#fef9c3 !important;transition:background .3s}tr.rkhit{outline:3px solid #f59e0b;outline-offset:-3px}
 .vtog{border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:6px;font-size:11.5px;font-weight:700;padding:1px 7px;margin-bottom:3px;cursor:pointer;white-space:nowrap}
 .vtog.nx{border-color:#fdba74;background:#fff7ed;color:#c2410c}.vtog:hover{filter:brightness(.95)}
-:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body) .wpx{display:flex;flex-direction:column;align-items:flex-end;gap:1px;white-space:nowrap;line-height:1.35}:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body) .wpx+.wpx,:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body) .wpc+.wpc{margin-top:5px}
-:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body) .wpx b{font-size:13.5px}:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body) .wpx+.wpx b{font-size:12.5px}
-:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body) .wl{font-size:10.5px;font-weight:700;padding:0 5px;border-radius:5px;line-height:16px;white-space:nowrap}
-:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body) .wl.k{background:#eff6ff;color:#2563eb}:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body) .wl.n{background:#fef2f2;color:#dc2626}
-:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body) .wpc{display:flex;flex-direction:column;align-items:flex-end;gap:1px;white-space:nowrap;font-weight:700;font-size:13px;line-height:1.35}
+:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body,#c5Body) .wpx{display:flex;flex-direction:column;align-items:flex-end;gap:1px;white-space:nowrap;line-height:1.35}:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body,#c5Body) .wpx+.wpx,:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body,#c5Body) .wpc+.wpc{margin-top:5px}
+:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body,#c5Body) .wpx b{font-size:13.5px}:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body,#c5Body) .wpx+.wpx b{font-size:12.5px}
+:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body,#c5Body) .wl{font-size:10.5px;font-weight:700;padding:0 5px;border-radius:5px;line-height:16px;white-space:nowrap}
+:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body,#c5Body) .wl.k{background:#eff6ff;color:#2563eb}:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body,#c5Body) .wl.n{background:#fef2f2;color:#dc2626}
+:is(#watchBody,#anTop,#schBody,#rankCard,#s5Body,#c5Body) .wpc{display:flex;flex-direction:column;align-items:flex-end;gap:1px;white-space:nowrap;font-weight:700;font-size:13px;line-height:1.35}
 .nxo{display:inline-flex;flex-direction:column;align-items:center;border-radius:8px;padding:3px 9px;margin-bottom:4px;font-weight:800;font-size:15px;color:#fff;line-height:1.25;white-space:nowrap}
 .nxo small{font-size:10.5px;font-weight:700;opacity:.95}.nxo.up{background:#dc2626}.nxo.down{background:#2563eb}
 #jopModal{z-index:79}#jopModal .box{width:min(1000px,100%);border:3px solid #dc2626;max-height:94vh;overflow:auto}
@@ -1105,8 +1105,8 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
 <section data-view="candle50" class="content" style="padding:0" hidden>
   <div class="card" id="c5Card"><div class="ch"><h2>정규장 캔들순위50</h2><span class="dday" id="dd_candle50" hidden></span><span class="sub" id="c5Sub">코스피·코스닥 · 1분마다 갱신</span><button class="btn ghost sm" id="c5Reload">새로고침</button></div>
     <div class="cb"><div class="perbar" id="c5Mkt" role="group" aria-label="시장 선택" style="margin-bottom:10px"><button data-tm="all">전체</button><button data-tm="KOSPI">코스피</button><button data-tm="KOSDAQ">코스닥</button></div>
-    <div class="tw" style="max-height:640px;overflow:auto"><table class="grptbl"><thead><tr><th class="l">#</th><th class="l">종목</th><th class="l">오늘 캔들</th><th>등락률<br><span style="font-weight:400;font-size:11px">2일전 · 1일전 · 오늘</span></th><th class="l">등락 그래프</th><th>현재가</th><th>거래대금</th><th>시가총액</th><th></th></tr></thead><tbody id="c5Body"><tr><td colspan="11" class="empty">캔들 순위를 불러오고 있습니다…</td></tr></tbody></table></div>
-    <p class="sub" style="margin:10px 0 0">거래대금 상위 300종목 중 <b>오늘 정규장 캔들 모양이 좋은 50종목</b>입니다. 점수 = 하루 범위 중 현재가 위치(고가 쪽일수록 +, 최대 60) + 시가 대비 몸통(±10%에서 최대 ±30) − 윗꼬리(5%에서 최대 −20). 정규장 중엔 10초마다 캔들·순위를 다시 매깁니다. 1만원 이하·거래량과 등락률이 함께 하위 30%·가격제한폭 초과 종목은 빠집니다. 등락 그래프의 양 끝은 ±<span id="c5Scale">5</span>%입니다.</p></div>
+    <div class="tw" style="max-height:640px;overflow:auto"><table class="grptbl"><thead><tr><th class="l">#</th><th class="l">종목</th><th class="l">오늘 캔들<br><span style="font-weight:400;font-size:11px">7일전 ~ 오늘 등락률</span></th><th>현재가<br><span class="th2">내 목표 매수가<br>6개월 최저가<br>자동 1차 매수가</span></th><th>거래대금</th><th>시가총액</th><th></th></tr></thead><tbody id="c5Body"><tr><td colspan="11" class="empty">캔들 순위를 불러오고 있습니다…</td></tr></tbody></table></div>
+    <p class="sub" style="margin:10px 0 0">거래대금 상위 300종목 중 <b>오늘 정규장 캔들 모양이 좋은 50종목</b>입니다. 점수 = 하루 범위 중 현재가 위치(고가 쪽일수록 +, 최대 60) + 시가 대비 몸통(±10%에서 최대 ±30) − 윗꼬리(5%에서 최대 −20). 정규장 중엔 10초마다 캔들·순위를 다시 매깁니다. 1만원 이하·거래량과 등락률이 함께 하위 30%·가격제한폭 초과 종목은 빠집니다.</p></div>
   </div>
 </section>
 
@@ -2480,23 +2480,27 @@ function s5Cells(c){const f=c.fin||{},sym=c.symbol,pct=v=>v==null||!isFinite(v)?
       <td class="l">${fin}</td>`;}
 /* 현재가 칸: 관심종목 표와 같은 형식 (정규장·NXT 가격, 내 목표 매수가, 6개월 최저가, 자동 1차 매수가)
    일봉 자료는 화면 근처 종목만 받아 그 칸만 채움 (장중 1분, 그 외 10분마다 새로 받음) */
-const S5T={};
-function s5PxHtml(s,p){const d=briefD(s),ok=!!(d&&d.bars&&d.plan),wait=S5T[s]?"-":"…",wi=watch.findIndex(w=>w.s===s),w=wi>=0?watch[wi]:null,auto=ok?buyAutoVal(s,d):null;
-  return `${ok?wPxCell(d,s):`<div class="wpx"><b>${fmtP(p,s)}</b></div>`}<div class="wbuys"><div class="wbl">내 목표 매수가</div>${w?buyCell(w,wi):`<b style="font-size:15px">${auto?fmtP(auto,s):wait}</b>${auto?`<div class="cd">자동 (3개월 최저·현재가 중간)</div>`:""}`}<div class="wbl">6개월 최저가</div>${ok?lowHtml(d,s):`<span class="muted">${wait}</span>`}<div class="wbl">자동 1차 매수가</div><b style="color:var(--teal-2)">${ok?fmtP(d.plan.e1,s):wait}</b>${!ok&&S5T[s]?`<div class="cd">새로 상장했거나 일봉이 부족해 계산하지 못함</div>`:""}</div>`;}
+const S5T={},S5N={};  // S5N: 상장한 지 얼마 안 돼 일봉이 130개가 안 되는 종목
+function s5PxHtml(s,p,live){const a=briefD(s),ok=!!(a&&a.bars&&a.plan),d0=ok?a:S5N[s],d=d0&&live?{...d0,price:live}:d0,wait=S5T[s]?"-":"…",wi=watch.findIndex(w=>w.s===s),w=wi>=0?watch[wi]:null,auto=d?buyAutoVal(s,d):null;
+  return `${d?wPxCell(d,s):`<div class="wpx"><b>${fmtP(p,s)}</b></div>`}<div class="wbuys"><div class="wbl">내 목표 매수가</div>${w?buyCell(w,wi):`<b style="font-size:15px">${auto?fmtP(auto,s):wait}</b>${auto?`<div class="cd">자동 (3개월 최저·현재가 중간)</div>`:""}`}<div class="wbl">${ok||!d?"6개월 최저가":"상장 후 최저가"}</div>${d?lowHtml(d,s):`<span class="muted">${wait}</span>`}<div class="wbl">자동 1차 매수가</div>${ok?`<b style="color:var(--teal-2)">${fmtP(d.plan.e1,s)}</b>`:d?`<div class="cd">상장 ${d.bars.length}거래일째라 계산할 자료 부족</div>`:`<b>${wait}</b>${S5T[s]?`<div class="cd">일봉을 받지 못해 계산하지 못함</div>`:""}`}</div>`;}
 function s5ChHtml(s,c){const d=briefD(s);return d&&d.bars&&d.plan?wChgCell(d,s):`<span class="${cls(c)}">${fmtPct(c,false)}</span>`;}
-const s5Edit=()=>[...document.querySelectorAll('#s5Body input[data-tg="buy"]')].find(x=>x===document.activeElement||x.value.trim()!==x.dataset.orig);
+const s5Edit=()=>[...document.querySelectorAll('#s5Body input[data-tg="buy"],#c5Body input[data-tg="buy"]')].find(x=>x===document.activeElement||x.value.trim()!==x.dataset.orig);
 function s5PxFill(only){const E=s5Edit()?.closest("td");
-  document.querySelectorAll("#s5Body [data-s5px]").forEach(el=>{if(el!==E&&(!only||only.has(el.dataset.s5px)))el.innerHTML=s5PxHtml(el.dataset.s5px,+el.dataset.p);});
+  document.querySelectorAll("[data-s5px]").forEach(el=>{if(el!==E&&(!only||only.has(el.dataset.s5px)))el.innerHTML=s5PxHtml(el.dataset.s5px,+el.dataset.p,+el.dataset.live);});
   document.querySelectorAll("#s5Body [data-s5ch]").forEach(el=>{if(!only||only.has(el.dataset.s5ch))el.innerHTML=s5ChHtml(el.dataset.s5ch,+el.dataset.c);});}
-async function s5PxLoad(){if(view!=="sec5"||document.hidden||S5T.$busy)return;const gap=allDayOpen()?6e4:6e5,now=Date.now();
-  const N=[...new Set([...document.querySelectorAll("#s5Body [data-s5px]")].filter(s5Near).map(e=>e.dataset.s5px))].filter(s=>now-(S5T[s]||0)>gap).slice(0,15);if(!N.length)return;
+async function s5PxLoad(){const box=view==="sec5"?"#s5Body":view==="candle50"?"#c5Body":"";if(!box||document.hidden||S5T.$busy)return;const gap=allDayOpen()?6e4:6e5,now=Date.now();
+  const N=[...new Set([...document.querySelectorAll(box+" [data-s5px]")].filter(s5Near).map(e=>e.dataset.s5px))].filter(s=>now-(S5T[s]||0)>gap).slice(0,15);if(!N.length)return;
   S5T.$busy=true;let ok=false;
   try{const own=N.filter(s=>!(wdata[s]&&!wdata[s].error&&wdata[s].nx));  // 관심·보유종목은 이미 따로 갱신되므로 그 값을 씀
     const [,J]=await Promise.all([own.length?briefFetch(own):null,own.length?api("/api/kr/quote?codes="+own.map(codeOf).join(",")).catch(()=>null):null]);
+    const few=own.filter(s=>!briefD(s));if(few.length)for(const r of await fetchBatch(few)){const q=J&&J.rows&&J.rows[codeOf(r.symbol)];
+      if(r&&!r.error&&r.bars&&r.bars.length&&r.bars.length<130)S5N[r.symbol]={bars:r.bars,price:q&&q.price||r.price,nx:q};}
     for(const s of own){const q=J&&J.rows&&J.rows[codeOf(s)],d=briefD(s);if(!q||!q.price||!d||!d.bars)continue;  // 마지막 정규장 가격으로 다시 계산하고 NXT 가격을 붙임
       const n=analyze({...d,price:q.price});n.name=d.name;applyFlow(n,FLOWMAP[s]||WFLOW[s]);n.chg=q.chgPct/100;n.nx=q;n._at=d._at;if(wdata[s]&&!wdata[s].error)wdata[s]=n;else BDATA[s]=n;}
     for(const s of N)S5T[s]=Date.now();ok=true;s5PxFill(new Set(N));}catch{}
   S5T.$busy=false;if(ok)s5PxLoad();}
+addEventListener("scroll",()=>{if(view!=="candle50")return;clearTimeout(s5PxLoad.t);s5PxLoad.t=setTimeout(s5PxLoad,250);},{passive:true,capture:true});
+setInterval(()=>{if(view==="candle50")s5PxLoad();},15000);
 // 그래프는 화면 근처에 보이는 종목만 받음 (전체 400종목 가까이 되므로), 스크롤하면 이어서 받음
 const s5Near=el=>{const r=el.getBoundingClientRect();return r.bottom>-600&&r.top<innerHeight+1000;};
 function s5Spk(){if(view!=="sec5")return;const cs=[...new Set([...document.querySelectorAll("#s5Body [data-spk]")].filter(s5Near).map(e=>e.dataset.spk))];if(cs.length)tmSpk(cs);s5PxLoad();}
@@ -2601,7 +2605,7 @@ document.getElementById("grpReload").addEventListener("click",()=>loadGroups(tru
 const fmtShares=v=>v>=1e8?(v/1e8).toFixed(2)+"억주":v>=1e4?Math.round(v/1e4).toLocaleString("ko-KR")+"만주":Math.round(v).toLocaleString("ko-KR")+"주";
 // 1일전·2일전 정규장 종가와 그날 등락률 (작은 글씨)
 // 등락률 한 칸에 세로로: 맨 위 2일전 · 가운데 1일전 · 맨 아래 오늘
-const r3=L=>`<div class="r3">${L.map(x=>`<div class="ln${x.now?" now":""}"><span class="lb">${x.lab}</span><span class="vl">${x.pct==null?'<span class="cd" style="display:inline">${x.wait||"…"}</span>':`<b class="${cls(x.pct)}">${fmtPct(x.pct,false)}</b>`}${x.tag||""}${x.price?`<span class="px">${fmtP(x.price,x.s)}</span>`:""}</span></div>`).join("")}</div>`;
+const r3=L=>`<div class="r3">${L.map(x=>`<div class="ln${x.now?" now":""}"><span class="lb">${x.lab}</span><span class="vl">${x.pct==null?`<span class="cd" style="display:inline">${x.wait||"…"}</span>`:`<b class="${cls(x.pct)}">${fmtPct(x.pct,false)}</b>`}${x.tag||""}${x.price?`<span class="px">${fmtP(x.price,x.s)}</span>`:""}</span></div>`).join("")}</div>`;
 const pdCell=(d,s,day)=>`<td class="num pd" title="${day?`${mdw(day)} 정규장 종가`:""}">${d?`<b class="${cls(d.chgPct)}">${fmtPct(d.chgPct,false)}</b><div class="cd">${fmtP(d.price,s)}</div>`:'<span class="cd">…</span>'}</td>`;
 // 등락률 기준 표시: 정규장(KRX) 시세인지, 장 마감 뒤 NXT(넥스트레이드) 시세인지
 const bTag=(b,late)=>late&&b==="krx"?'<span class="btag krx">(시간외 포함)</span>':b==="nxt"?'<span class="btag nx">(NXT)</span>':b==="krx"?'<span class="btag krx">(정규장)</span>':"";
@@ -2621,8 +2625,8 @@ function ckRanks(list){const L=list.map(o=>o&&o.price&&o.open?{score:ckScore(srC
 const ckBox=x=>x&&x.n?`<div class="ckrank${x.n<=10?" top":""}" title="이 목록 안에서 캔들(시·고·저·현재가) 모양 점수 순위 — 고가 쪽 마감·몸통·윗꼬리로 매김">캔들순위 ${x.n}위</div>`:"";
 function rkCandleRank(rows){const L=rows.map((r,i)=>r.ohlc&&r.ohlc.close?{i,ses:r.ohlc.ses,...rkCandleScore(r.ohlc)}:null);
   [...L].filter(Boolean).sort((a,b)=>b.score-a.score).forEach((x,k)=>{x.n=k+1;});return L;}
-function rkCandleCell(x){const c=x.c;
-  return `<td class="l" style="white-space:nowrap">${srSvg(c)}<span class="tabadge ${c.k}">${c.lab}</span>${x.ses?` <span class="sestag ${x.ses==="krx"?"krx":"nx"}">${x.ses==="pre"?"NXT 아침장":x.ses==="after"?"NXT 저녁장":"정규장"}</span>`:""}<div class="cd">범위의 ${Math.round(c.pos*100)}% · 몸통 ${fmtPct(c.body)} · 윗꼬리 ${(c.wick*100).toFixed(1)}%</div></td>`;}
+function rkCandleCell(x,under=""){const c=x.c;
+  return `<td class="l" style="white-space:nowrap">${srSvg(c)}<span class="tabadge ${c.k}">${c.lab}</span>${x.ses?` <span class="sestag ${x.ses==="krx"?"krx":"nx"}">${x.ses==="pre"?"NXT 아침장":x.ses==="after"?"NXT 저녁장":"정규장"}</span>`:""}<div class="cd">범위의 ${Math.round(c.pos*100)}% · 몸통 ${fmtPct(c.body)} · 윗꼬리 ${(c.wick*100).toFixed(1)}%</div>${under}</td>`;}
 function makeRank(pre,url,what,cells,opt={}){
   const R={pre,data:null,busy:false,mkt:store.get(pre+"Mkt","all")},card=["tv","vr","cr","wr"].includes(pre);  // card: 관심종목 표와 같은 카드 모양
   const el=k=>document.getElementById(pre+k);
@@ -2638,16 +2642,18 @@ function makeRank(pre,url,what,cells,opt={}){
     el("Sub").textContent=`${pre==="wr"||pre==="ck"&&ckUni==="watch"?"관심종목 ":pre==="ck"||pre==="c5"?"캔들순위 · ":""}${R.mkt==="KOSPI"?"코스피":R.mkt==="KOSDAQ"?"코스닥":"코스피·코스닥"} ${D.total?D.total.toLocaleString("ko-KR")+"종목 중 ":""}· ${new Date(D.fetchedAt*1000).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})} 기준 · ${typeof krxOpen==="function"&&(pre==="ck"?allDayOpen():krxOpen())?"캔들·등락률 10초마다 실시간":"1분마다 갱신"}`;
     if(!rows.length){el("Body").innerHTML=`<tr><td colspan="11" class="empty">표시할 종목이 없습니다.</td></tr>`;return;}
     if(card){rkCardRender(R,rows,el("Body"),cells);return;}
+    if(pre==="c5"&&s5Edit())return;  // 목표 매수가를 고치는 중이면 그대로 둠
     const r0=rows.find(x=>x.d1Date);if(r0)el("Body").closest("table").querySelectorAll("th.pdh").forEach((th,k)=>{const d=k?r0.d2Date:r0.d1Date;th.innerHTML=`${k?"2일전 정규장 등락률":"1일전 정규장 등락률"}<br><span style="font-weight:400;font-size:11px">${mdw(d)} 종가</span>`;});
     const CK=rkCandleRank(rows);
     el("Body").innerHTML=rows.map((r,i)=>{const s=r.symbol,inW=watch.some(w=>w.s===s);NAMES[s]=NAMES[s]||r.name;
       // 종목 이름 옆 섹터: 관심종목이면 내 묶음 이름, 아니면 거래소 업종. 등락률 순위에선 관심종목 이름을 빨강으로
       const sec=TAG_EDIT[s]||(inW&&grpOf(s))||r.ind||SECTOR_OF[s]||"",hot=pre==="cr"&&inW;
       const ex=pre==="cr"||pre==="wr"||pre==="ck"||pre==="c5",v100=pre==="tv"||pre==="vr"||pre==="wr"||pre==="cr"||pre==="ck"||pre==="c5",secH=sec?` <span class="rksec${inW?" mine":""}">${esc(sec)}</span>`:"",btnH=` <button class="rkflow" data-flow="${s}" title="최근 10일 투자자별 순매매">수급</button>${ex&&r.chgPct>0?` <button class="rkwhy" data-why="${s}" title="오늘 오른 이유 보기">상승이유</button>`:""}${ex&&r.chgPct<0?` <button class="rkwhy rkdn" data-drop="${s}" title="오늘 내린 이유 보기">하락이유</button>`:""}${ex?` <button class="rkadd" data-rkadd="${s}" title="${inW?"이미 관심종목에 있는 종목입니다":"관심종목에 추가"}">＋관심종목</button>`:""}`;
-      return `<tr class="click${hot?" rkmine":""}" data-an="${s}"><td class="l rk">${i+1}</td><td class="l">${v100?`<div class="rkwrap"><div class="rkinfo"><div class="nm"${hot||holdOf(s)?' style="color:#dc2626"':""}>${esc(nameOf(s,r.name))}${holdOf(s)?' <span class="rksec hold">보유</span>':""}</div><div class="rkv">${vTag(s)}${secH}${btnH}</div></div>${spkHtml(s,true)}</div>`:`<div class="nm"${hot||holdOf(s)?' style="color:#dc2626"':""}>${esc(nameOf(s,r.name))}${vTag(s)}${holdOf(s)?' <span class="rksec hold">보유</span>':""}${secH+btnH}</div>`}<div class="cd">${codeOf(s)} · ${r.market==="KOSDAQ"?"코스닥":"코스피"}${hot?' · <b style="color:#dc2626">관심종목</b>':""}</div>${Math.abs(r.streak||0)>=2?`<div class="rkstk ${r.streak>0?"u":"d"}">${r.streak>0?"▲":"▼"} ${Math.abs(r.streak)}일 연속 ${r.streak>0?"상승":"하락"}</div>`:""}${ckBox(CK[i])}</td>${CK[i]?rkCandleCell(CK[i]):`<td class="l muted">-</td>`}<td class="num">${r3([...(pre==="tv"||pre==="vr"||pre==="cr"||pre==="wr"?[4,3].filter(n=>r[`d${n}Date`]).map(n=>{const d=r["d"+n];return {lab:`${n}일전 ${mdw(r[`d${n}Date`])}`,pct:d&&d.chgPct,price:d&&d.price,wait:"-",s};}):[]),{lab:`2일전 ${mdw(r.d2Date)}`,pct:r.d2&&r.d2.chgPct,price:r.d2&&r.d2.price,s},{lab:`1일전 ${mdw(r.d1Date)}`,pct:r.d1&&r.d1.chgPct,price:r.d1&&r.d1.price,s},{lab:"오늘",now:1,pct:r.chgPct,tag:bTag(r.basis,r.late)}])}</td><td class="l">${cbar(r.chgPct,scale)}</td>
-        <td class="num">${fmtP(r.price,s)}</td>
+      return `<tr class="click${hot?" rkmine":""}" data-an="${s}"><td class="l rk">${i+1}</td><td class="l">${v100?`<div class="rkwrap"><div class="rkinfo"><div class="nm"${hot||holdOf(s)?' style="color:#dc2626"':""}>${esc(nameOf(s,r.name))}${holdOf(s)?' <span class="rksec hold">보유</span>':""}</div><div class="rkv">${vTag(s)}${secH}${btnH}</div></div>${spkHtml(s,true)}</div>`:`<div class="nm"${hot||holdOf(s)?' style="color:#dc2626"':""}>${esc(nameOf(s,r.name))}${vTag(s)}${holdOf(s)?' <span class="rksec hold">보유</span>':""}${secH+btnH}</div>`}<div class="cd">${codeOf(s)} · ${r.market==="KOSDAQ"?"코스닥":"코스피"}${hot?' · <b style="color:#dc2626">관심종목</b>':""}</div>${Math.abs(r.streak||0)>=2?`<div class="rkstk ${r.streak>0?"u":"d"}">${r.streak>0?"▲":"▼"} ${Math.abs(r.streak)}일 연속 ${r.streak>0?"상승":"하락"}</div>`:""}${ckBox(CK[i])}</td>${pre==="c5"?(u=>CK[i]?rkCandleCell(CK[i],u):`<td class="l">${u}</td>`)(`<div class="tmwd">${r3(wdxRows(s,7,r))}</div>`):`${CK[i]?rkCandleCell(CK[i]):`<td class="l muted">-</td>`}<td class="num">${r3([...(pre==="tv"||pre==="vr"||pre==="cr"||pre==="wr"?[4,3].filter(n=>r[`d${n}Date`]).map(n=>{const d=r["d"+n];return {lab:`${n}일전 ${mdw(r[`d${n}Date`])}`,pct:d&&d.chgPct,price:d&&d.price,wait:"-",s};}):[]),{lab:`2일전 ${mdw(r.d2Date)}`,pct:r.d2&&r.d2.chgPct,price:r.d2&&r.d2.price,s},{lab:`1일전 ${mdw(r.d1Date)}`,pct:r.d1&&r.d1.chgPct,price:r.d1&&r.d1.price,s},{lab:"오늘",now:1,pct:r.chgPct,tag:bTag(r.basis,r.late)}])}</td>`}${pre==="c5"?"":`<td class="l">${cbar(r.chgPct,scale)}</td>`}
+        ${pre==="c5"?(p=>`<td class="num" data-s5px="${s}" data-p="${r.price}" data-live="${p||""}">${s5PxHtml(s,r.price,p)}</td>`)(krxOpen()&&r.basis!=="nxt"?r.price:0):`<td class="num">${fmtP(r.price,s)}</td>`}
         ${cells(r)}
         <td style="white-space:nowrap"><button class="btn ghost sm" data-addw="${s}" ${inW?"disabled":""} title="관심종목에 추가">${inW?"추가됨":"＋"}</button> <button class="btn sm" data-an="${s}">상세 보기</button></td></tr>`;}).join("");
+    if(pre==="c5")setTimeout(s5PxLoad,0);
     if(pre==="tv"||pre==="vr"||pre==="wr"||pre==="cr"||pre==="ck"||pre==="c5")tmSpk(rows.map(r=>codeOf(r.symbol)));
   };
   el("Mkt").addEventListener("click",e=>{const b=e.target.closest("[data-tm]");if(!b)return;R.mkt=b.dataset.tm;store.set(pre+"Mkt",R.mkt);R.render();R.load();});
@@ -3007,7 +3013,7 @@ function fairHtml(s,px){if(!isKR(s))return "";const f=FAIR.d[s];
 var WDX={at:0,key:"",busy:false,rows:{},s5:{at:0,key:"",busy:false},tm:{at:0,key:"",busy:false},hd:{at:0,key:"",busy:false}};
 function wdxRows(s,N=4,r0=null){const K=[7,6,5,4,3,2,1].filter(n=>n<=N);  // N = 며칠 전까지 (보유종목·관심종목·내일투자종목알림·섹터별상위5분석 7일, 나머지 4일)
   if(isKR(s)){const r=r0||WDX.rows[codeOf(s)];if(!r)return null;
-    return K.filter(n=>r[`d${n}Date`]).map(n=>{const d=r["d"+n];return {lab:`${n}일전 ${mdw(r[`d${n}Date`])}`,pct:d&&d.chgPct,price:d&&d.price,wait:"-",s};}).concat({lab:"오늘",now:1,pct:r.chgPct,tag:bTag(r.basis,r.late)});}
+    return K.filter(n=>r[`d${n}Date`]).map(n=>{const d=r["d"+n];return {lab:`${n}일전 ${mdw(r[`d${n}Date`])}`,pct:d&&d.chgPct,price:d&&d.price,wait:d&&d.first?"상장일":"-",s};}).concat({lab:"오늘",now:1,pct:r.chgPct,tag:bTag(r.basis,r.late)});}
   const d=wdata[s],b=d&&!d.error&&d.bars;if(!b||b.length<N+2)return null;
   const day=t=>new Date(t*1000).toLocaleDateString("sv-SE",{timeZone:"America/New_York"}).replace(/-/g,""),L=b.length-1;
   return K.map(n=>({lab:`${n}일전 ${mdw(day(b[L-n][0]))}`,pct:(b[L-n][4]/b[L-n-1][4]-1)*100,price:b[L-n][4],s})).concat({lab:`최근 ${mdw(day(b[L][0]))}`,now:1,pct:d.chg*100});}
@@ -3156,7 +3162,7 @@ function saveBuy(i,t0){const t=t0||document.querySelector(`#watchBody input[data
   t.dataset.orig=t.value=fmtIn(w.buy);t.blur();
   toast(w.buy?`${nameOf(w.s)} 내 목표 매수가를 ${fmtP(w.buy,w.s)}로 수정했습니다.`:`${nameOf(w.s)} 내 목표 매수가를 지웠습니다.`);
   renderWatch();checkAlerts();s5PxFill(new Set([w.s]));}
-for(const id of ["watchBody","rankCard","s5Body"]){const X=document.getElementById(id);
+for(const id of ["watchBody","rankCard","s5Body","c5Body"]){const X=document.getElementById(id);
 X.addEventListener("input",e=>{const t=e.target.closest('input[data-tg="buy"]');if(!t)return;
   const b=t.parentElement.querySelector(".tgsave"),dirty=t.value.trim()!==t.dataset.orig;b.disabled=!dirty;b.classList.toggle("on",dirty);t.closest("tr").classList.toggle("tgedit",dirty);});
 X.addEventListener("keydown",e=>{const t=e.target.closest('input[data-tg="buy"]');if(!t)return;
@@ -7142,7 +7148,7 @@ document.addEventListener("click",e=>{
   const rs=e.target.closest("[data-reset]");if(rs){e.stopPropagation();const s=rs.dataset.reset,w=watch.find(x=>x.s===s);delete MY_BUY[s];store.set("myBuy",MY_BUY);if(w)w.buy=MY_FIX[s].buy;store.set("watch",watch);renderWatch();checkAlerts();toast(`${nameOf(s)} 내 목표 매수가를 처음 값 ${fmtP(MY_FIX[s].buy,s)}로 되돌렸습니다.`);return;}
   const ir=e.target.closest("[data-irank]");if(ir){e.stopPropagation();openRank(ir.dataset.irank,ir.dataset.rside);return;}
   const wd=e.target.closest("[data-wdel]");if(wd){e.stopPropagation();delWatch(wd.dataset.wdel);return;}
-  const sv=e.target.closest("[data-save]");if(sv){e.stopPropagation();saveBuy(sv.dataset.save,sv.closest("#rankCard,#s5Body")?sv.parentElement.querySelector("input"):null);return;}
+  const sv=e.target.closest("[data-save]");if(sv){e.stopPropagation();saveBuy(sv.dataset.save,sv.closest("#rankCard,#s5Body,#c5Body")?sv.parentElement.querySelector("input"):null);return;}
   if(e.target.closest("input"))return;
   if((e.target.closest("[data-an]")||e.target.closest("[data-go]"))&&!e.target.closest("td")?.querySelector("input.tg")&&editLockMsg())return;
   // 내 목표 매수가·매도가 칸(입력칸 주변 여백 포함)을 누르면 상세 화면으로 넘어가지 않고 입력칸에 커서를 둠
