@@ -1608,17 +1608,19 @@ def _up_metric(P):
     sxy = sum((i - mx) * (v - my) for i, v in enumerate(ly))
     sxx = sum((i - mx) ** 2 for i in range(n))
     syy = sum((v - my) ** 2 for v in ly)
-    pk, mdd = c[0], 0.0
+    pk, mdd, lo, mru = c[0], 0.0, c[0], 0.0
     for v in c:
         pk = max(pk, v)
         mdd = min(mdd, v / pk - 1)
+        lo = min(lo, v)
+        mru = max(mru, v / lo - 1)  # 최대 반등 (우하향용)
     return {"ret": c[-1] / c[0] - 1, "r2": (sxy * sxy / (sxx * syy)) if syy else 0.0, "slope": sxy / sxx * n,
-            "mdd": mdd, "fromHi": c[-1] / max(c) - 1, "upDays": sum(1 for i in range(1, n) if c[i] > c[i - 1]) / (n - 1),
-            "from": P[0][0]}
+            "mdd": mdd, "mru": mru, "fromHi": c[-1] / max(c) - 1, "fromLo": c[-1] / min(c) - 1,
+            "upDays": sum(1 for i in range(1, n) if c[i] > c[i - 1]) / (n - 1), "from": P[0][0]}
 
 
 # 기간별 우상향 조건: (개월, 최소 상승률, 허용 최대 낙폭, 최고가 대비 허용 하락) — 길수록 기준을 넓힘
-UP_RULE = {"d1": (0, 0.02, 0.05, 0.03), "w1": (0, 0.04, 0.10, 0.05), "m1": (1, 0.07, 0.15, 0.08), "m3": (3, 0.10, 0.30, 0.15), "m6": (6, 0.10, 0.30, 0.15), "y1": (12, 0.10, 0.30, 0.15),
+UP_RULE = {"d1": (0, 0.02, 0.05, 0.03), "w1": (0, 0.04, 0.10, 0.05), "d10": (0, 0.05, 0.12, 0.06), "m1": (1, 0.07, 0.15, 0.08), "m3": (3, 0.10, 0.30, 0.15), "m6": (6, 0.10, 0.30, 0.15), "y1": (12, 0.10, 0.30, 0.15),
            "y3": (36, 0.20, 0.40, 0.20), "y5": (60, 0.30, 0.45, 0.20), "y10": (120, 0.50, 0.60, 0.30)}
 UP_R2 = {"y10": 0.55}  # 꾸준함(R²) 최소값, 없으면 0.6 — 10년은 코로나 급락 등이 끼어 조금 낮춤
 
@@ -1633,13 +1635,29 @@ def _up_score(m, ops, k="m6"):
     return {"score": sum(parts), "parts": parts}
 
 
+def _dn_ok(v, k):
+    """우하향 조건: 기간 동안 꾸준히(R²) 내렸고, 큰 반등이 없었고, 지금도 기간 최저가 근처"""
+    _, r0, dd, near = UP_RULE[k]
+    return v["slope"] < 0 and v["r2"] >= UP_R2.get(k, 0.6) and v["ret"] <= -r0 and v["mru"] <= dd and v["fromLo"] <= near
+
+
+def _dn_score(m, ops, k="m6"):
+    """우하향 저질 점수 100 = 꾸준한 하락 40 + 반등 없음 20 + 하락폭 20 + 실적 부진 20 (높을수록 나쁨)"""
+    _, r0, dd, _ = UP_RULE[k]
+    cl = lambda v, a, b: max(0.0, min(1.0, (v - a) / (b - a)))  # noqa: E731
+    fin = (sum(1 for v in ops if v <= 0) * 5 + (5 if len(ops) >= 2 and ops[-1] < ops[0] else 0)) if ops else 10
+    parts = [round(cl(m["r2"], UP_R2.get(k, 0.6), 0.95) * 40), round(cl(m["mru"], dd, dd / 6) * 20),
+             round(cl(-m["ret"], r0, min(r0 * 5, 0.9)) * 20), min(20, fin)]
+    return {"score": sum(parts), "parts": parts}
+
+
 def _im5d(sym):
-    """최근 5거래일 5분봉 종가 [(YYYYMMDDHHMM, 종가)] — 1일·1주 우상향 계산용"""
+    """최근 1개월 15분봉 종가 [(YYYYMMDDHHMM, 종가)] — 1일·1주·10일 우상향 계산용"""
     def load():
-        r = _fetch_chart(sym, "5d", "5m")
+        r = _fetch_chart(sym, "1mo", "15m")
         return [[dt.datetime.fromtimestamp(b[0], KST).strftime("%Y%m%d%H%M"), round(b[4], 2)] for b in r.get("bars") or [] if b[4]] or None
     try:
-        return cached(("im5d", sym), 300, load)
+        return cached(("im1mo", sym), 300, load)
     except Exception:  # noqa: BLE001
         return None
 
@@ -1655,9 +1673,9 @@ def _wk10(sym):
         return None
 
 
-def kr_uptrend(syms=None):
-    """우상향우수종목: 시가총액 상위 400종목(+관심종목) 중 3개월·6개월·1년 동안 꾸준히 오르고(R² 0.6 이상·10% 이상 상승·최대 낙폭 30% 이내),
-    최근 실적이 흑자인 종목을 점수 순으로"""
+def kr_uptrend(syms=None, down=False):
+    """우상향우수종목: 시가총액 상위 400종목(+관심종목) 중 고른 기간 동안 꾸준히 오르고 최근 실적이 흑자인 종목을 점수 순으로.
+    down=True(우하향저질종목): 꾸준히 내리고 실적도 나쁜(적자·이익 감소) 종목을 나쁜 순으로"""
     def load():
         d = cached(("kr_market_rows",), 60, _kr_market_rows)
         if not d:
@@ -1678,36 +1696,50 @@ def kr_uptrend(syms=None):
             P, today = b["pts"], b["pts"][-1][0]
             per = {}
             for k, (mo, *_r) in UP_RULE.items():
-                if k == "d1":  # 마지막 거래일 하루의 5분봉
-                    per[k] = _up_metric([p for p in I if p[0][:8] == I[-1][0][:8]]) if I else None
-                    continue
-                if k == "w1":  # 최근 5거래일 5분봉
-                    per[k] = _up_metric(I) if I else None
+                if k in ("d1", "w1", "d10"):  # 15분봉: 마지막 거래일 하루 · 최근 5거래일 · 최근 10일(달력)
+                    if not I:
+                        per[k] = None
+                        continue
+                    days = sorted({p[0][:8] for p in I})
+                    if len(days) < 5:  # 새로 상장해 15분봉이 5거래일도 안 되면 뺌
+                        per[k] = None
+                        continue
+                    cut = (days[-1] if k == "d1" else days[-5] if k == "w1" else
+                           (dt.datetime.strptime(I[-1][0][:8], "%Y%m%d") - dt.timedelta(days=10)).strftime("%Y%m%d"))
+                    per[k] = _up_metric([p for p in I if p[0][:8] >= cut])
                     continue
                 src = P if mo <= 12 else (W or [])
                 cut = _months_ago(today, mo)
                 # 그 기간 전체 자료가 있어야 함 (새로 상장한 종목은 긴 기간에서 뺌)
                 per[k] = _up_metric([p for p in src if p[0] >= cut]) if src and (mo <= 12 or src[0][0] <= _months_ago(today, mo - 1)) else None
-            ok = {k: v for k, v in per.items() if v and v["slope"] > 0 and v["r2"] >= UP_R2.get(k, 0.6) and v["ret"] >= UP_RULE[k][1]
-                  and v["mdd"] >= -UP_RULE[k][2] and v["fromHi"] >= -UP_RULE[k][3]}
+            ok = {k: v for k, v in per.items() if v and (_dn_ok(v, k) if down else (
+                  v["slope"] > 0 and v["r2"] >= UP_R2.get(k, 0.6) and v["ret"] >= UP_RULE[k][1]
+                  and v["mdd"] >= -UP_RULE[k][2] and v["fromHi"] >= -UP_RULE[k][3]))}
             if ok:
                 r = mk[s]
                 cand.append({"symbol": s, "code": r["code"], "name": r["name"], "market": r["market"], "price": r["price"],
                              "chgPct": r["chgPct"], "mcap": r["mcap"], "per": per, "ok": list(ok),
                              "pts": [[p[0], p[1]] for p in P], **({"wk": W} if any(UP_RULE[k][0] > 12 for k in ok) else {}),
-                             **({"im": I} if ("d1" in ok or "w1" in ok) else {})})
+                             **({"im": [p for p in I if p[0] >= min(ok[x]["from"] for x in ("d1", "w1", "d10") if x in ok)]}  # 그래프용 15분봉 (필요한 기간만)
+                                if any(x in ok for x in ("d1", "w1", "d10")) else {})})
         with ThreadPoolExecutor(max_workers=12) as ex:
             outs = list(ex.map(lambda g: _long_outlook(g["symbol"]), cand))
         rows, drop = [], []
         for g, o in zip(cand, outs):
             ops = o.get("ops") or []
-            if not ops or ops[-1] <= 0 or sum(1 for v in ops if v > 0) < 2:
-                drop.append({"symbol": g["symbol"], "name": g["name"], "why": "최근 영업적자" if ops else "실적 자료 없음"})
-                continue
-            g.update(ops=ops, target=o.get("target"), sc={k: _up_score(g["per"][k], ops, k) for k in g["ok"]})
+            if down:
+                if ops and ops[-1] > 0 and not (len(ops) >= 2 and ops[-1] < ops[0]):
+                    drop.append({"symbol": g["symbol"], "name": g["name"], "why": "실적은 흑자·이익 유지"})
+                    continue
+                g.update(ops=ops, target=o.get("target"), sc={k: _dn_score(g["per"][k], ops, k) for k in g["ok"]})
+            else:
+                if not ops or ops[-1] <= 0 or sum(1 for v in ops if v > 0) < 2:
+                    drop.append({"symbol": g["symbol"], "name": g["name"], "why": "최근 영업적자" if ops else "실적 자료 없음"})
+                    continue
+                g.update(ops=ops, target=o.get("target"), sc={k: _up_score(g["per"][k], ops, k) for k in g["ok"]})
             rows.append(g)
         return {"rows": rows, "drop": drop, "pool": len(pool), "fetchedAt": int(time.time())}
-    return cached(("kr_up", tuple(sorted(syms or []))), 600, load) or {"error": "자료를 불러오지 못했습니다"}
+    return cached(("kr_up", down, tuple(sorted(syms or []))), 600, load) or {"error": "자료를 불러오지 못했습니다"}
 
 
 def kr_low3m_all(market="all"):
@@ -4401,7 +4433,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(kr_long_pick(syms or None))
             if u.path == "/api/kr/uptrend":  # 장기보유 추천 › 우상향우수종목
                 syms = [x for x in qs.get("syms", [""])[0].split(",") if re.match(r"^[0-9A-Z]{6}\.(KS|KQ)$", x)][:300]
-                return self._json(kr_uptrend(syms or None))
+                return self._json(kr_uptrend(syms or None, qs.get("down", [""])[0] == "1"))
             if u.path == "/api/kr/leaders":  # 최근 5거래일 시장 주도주 (거래대금 상위30 중 +2% 출현 횟수)
                 return self._json(kr_leaders())
             if u.path == "/api/kr/candle50":  # 정규장 캔들순위50
