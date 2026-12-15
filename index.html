@@ -1002,14 +1002,14 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
 </section>
 <!-- ═════ 내일투자종목알림 ═════ -->
 <section data-view="lowrank" class="content" style="padding:0" hidden>
-  <div class="card"><div class="ch"><h2>최저가근접순위</h2><span class="sub">오늘 기준 고른 기간(6개월·3개월·1개월·10일·일주일) 안의 가장 낮은 가격(최저가)에 현재가가 가까운 순서</span><button class="btn sm" id="lrGo" type="button">새로 고침</button></div><div class="cb">
+  <div class="card"><div class="ch"><h2>최저가근접순위</h2><span class="sub">오늘 기준 고른 기간(1년·6개월·3개월·1개월·10일·일주일) 안의 가장 낮은 가격(최저가)에 현재가가 가까운 순서</span><button class="btn sm" id="lrGo" type="button">새로 고침</button></div><div class="cb">
     <div class="tabar" style="margin:0 0 8px"><input id="lrQ" type="search" placeholder="🔍 종목찾기 (이름·코드)" aria-label="목록에서 종목 찾기" style="width:190px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;font-size:13px"><div class="perbar" id="lrUni" role="group" aria-label="종목군" style="margin:0;border:2px solid var(--teal);border-radius:10px;padding:2px"><button data-uni="all" type="button">전체종목</button><button data-uni="watch" type="button">관심종목</button></div>
-    <div style="display:flex;flex-direction:column;gap:6px"><div class="perbar" id="lrPer" role="group" aria-label="최저가 기간" style="margin:0"><button data-np="m6" type="button">6개월전기준</button><button data-np="m3" type="button">3개월전기준</button><button data-np="m1" type="button">1개월전기준</button><button data-np="d10" type="button">10일전기준</button><button data-np="d5" type="button">일주일전기준</button></div>
+    <div style="display:flex;flex-direction:column;gap:6px"><div class="perbar" id="lrPer" role="group" aria-label="최저가 기간" style="margin:0"><button data-np="y1" type="button">1년전기준</button><button data-np="m6" type="button">6개월전기준</button><button data-np="m3" type="button">3개월전기준</button><button data-np="m1" type="button">1개월전기준</button><button data-np="d10" type="button">10일전기준</button><button data-np="d5" type="button">일주일전기준</button></div>
     <div class="perbar" id="lrOrd" role="group" aria-label="순서" style="margin:0"><button data-ord="desc" type="button" title="누르면 꼴등이 맨 위, 다시 누르면 정상 순위">⇅ 역순</button></div></div></div>
     <p class="sub" id="lrStat" style="margin:0"></p>
     <div id="lrBody" style="margin-top:10px"></div>
     <div style="display:flex;justify-content:center;margin-top:12px"><button class="btn sm" type="button" data-totop="lr" style="background:var(--teal);border-color:var(--teal);color:#fff">⬆ 맨위로 가기</button></div>
-    <p class="sub" style="margin-top:10px">기준값: 고른 기간(6개월전·3개월전·1개월전기준 = 오늘에서 그만큼 전 날부터 오늘까지, 10일전기준·일주일전기준 = 오늘에서 10일·7일 전 날부터 오늘까지) 정규장 일봉 중 가장 낮은 저가(장중 최저가) · 최저가 대비: (현재가 ÷ 최저가 − 1) — 0%에 가까울수록 최저가 근처이고, 마이너스면 3개월 최저가를 새로 깬 것 · 그래프: 고른 기간의 종가(오늘은 현재가) · 파란 점선 = 3개월 최저가, 파란 점 = 최저가 날, 검은 점 = 지금 · 현재가는 관심종목 시세(장중 실시간), 없으면 마지막 정규장 종가 · 장중 1분마다 다시 계산</p>
+    <p class="sub" style="margin-top:10px">기준값: 고른 기간(1년전·6개월전·3개월전·1개월전기준 = 오늘에서 그만큼 전 날부터 오늘까지, 10일전기준·일주일전기준 = 오늘에서 10일·7일 전 날부터 오늘까지) 정규장 일봉 중 가장 낮은 저가(장중 최저가) · 최저가 대비: (현재가 ÷ 최저가 − 1) — 0%에 가까울수록 최저가 근처이고, 마이너스면 3개월 최저가를 새로 깬 것 · 그래프: 고른 기간의 종가(오늘은 현재가) · 파란 점선 = 3개월 최저가, 파란 점 = 최저가 날, 검은 점 = 지금 · 현재가는 관심종목 시세(장중 실시간), 없으면 마지막 정규장 종가 · 장중 1분마다 다시 계산</p>
   </div></div>
 </section>
 
@@ -1278,8 +1278,8 @@ tr.nrfl.up td{animation:nrflU 1.6s ease-out}tr.nrfl.dn td{animation:nrflD 1.6s e
 <section data-view="long" class="content" style="padding:0" hidden>
   <div class="card"><div class="ch"><h2 id="longTitle">장기보유 추천</h2><span class="sub" id="longSub"></span>
     <div class="seg" id="longFilter" hidden><button data-f="all" aria-pressed="true">전체</button><button data-f="growth" aria-pressed="false">성장주</button><button data-f="div" aria-pressed="false">배당·가치</button><button data-f="etf" aria-pressed="false">ETF</button></div>
-    <div class="seg" id="lpUni" role="group" aria-label="종목군"><button data-lu="all">전체종목</button><button data-lu="watch">관심종목</button></div><button class="btn ghost sm" id="lpReload">새로 고침</button></div>
-    <div class="cb"><p class="note" id="longNoteUS" hidden>3년 이상 묻어둘 종목을 고릅니다. 10년치 월봉으로 <b>성장성</b>(연평균 상승률), <b>꾸준함</b>(추세가 얼마나 고르게 올랐는지), <b>하락 방어</b>(최대 낙폭), <b>가치</b>(PER·배당·애널리스트 목표가), <b>매수 타이밍</b>(10개월선 대비 위치)을 100점 만점으로 매깁니다. 한 번에 사지 말고 3회에 나눠 사는 적립식 계획을 함께 보여줍니다.</p><div id="lpBox"><p class="note" style="margin:0 0 10px"><b>조정받은종목순위</b>의 종목 가운데 <b>3개월 최고가보다 10% 이상 내렸고, 흑자이며, 정부가 밀거나 앞으로 커질 산업</b>에 속한 종목만 골라 100점으로 순위를 매깁니다. <b>실적 30</b>(최근 실적 20·3년 꾸준함 10) · <b>미래산업·정책 25</b> · <b>전망 20</b>(올해 예상 이익 증가율·증권사 목표가) · <b>조정 15</b> · <b>거래량 10</b>. 3년 중 흑자가 한 해뿐이면 10점을 깎고, 한 해도 없으면 뺍니다. 75점 이상 <b>장기보유 추천</b>, 65점 이상 <b>관심</b>. 규칙으로 고른 참고 목록이며, 과거 수익률로 검증한 점수가 아닙니다.</p><div class="chips" id="lpField" role="group" aria-label="산업 분야"></div><p class="sub" id="lpStat" style="margin:8px 0"></p><div id="lpBody"></div></div></div>
+    <div class="seg" id="lpUni" role="group" aria-label="종목군"><button data-lu="all">전체종목</button><button data-lu="watch">관심종목</button><button data-lu="up">📈 우상향우수종목</button></div><button class="btn ghost sm" id="lpReload">새로 고침</button></div>
+    <div class="cb"><p class="note" id="longNoteUS" hidden>3년 이상 묻어둘 종목을 고릅니다. 10년치 월봉으로 <b>성장성</b>(연평균 상승률), <b>꾸준함</b>(추세가 얼마나 고르게 올랐는지), <b>하락 방어</b>(최대 낙폭), <b>가치</b>(PER·배당·애널리스트 목표가), <b>매수 타이밍</b>(10개월선 대비 위치)을 100점 만점으로 매깁니다. 한 번에 사지 말고 3회에 나눠 사는 적립식 계획을 함께 보여줍니다.</p><div id="lpBox"><p class="note" id="upNote" style="margin:0 0 10px" hidden><b>안랩처럼 큰 출렁임 없이 꾸준히 서서히 오르는 우량 종목</b>만 모아 점수가 높은(가장 우수한) 순서로 나열합니다. 대상: 시가총액 상위 400종목(1,000억 이상, 우선주 제외)과 내 관심종목. 고른 기간(1일·1주 = 5분봉, 1개월~1년 = 일봉, 3·5·10년 = 주봉) 동안 로그 가격이 직선에 가깝게 오른 정도(<b>꾸준함 R² 0.6 이상</b>, 10년은 0.55)를 보고, 기간별로 <b>최소 상승률</b>(1일 2% · 1주 4% · 1개월 7% · 3개월~1년 10% · 3년 20% · 5년 30% · 10년 50%), <b>허용 최대 낙폭</b>(1일 5% · 1주 10% · 1개월 15% · 3개월~1년 30% · 3년 40% · 5년 45% · 10년 60%), 지금 가격이 기간 최고가에서 크게 떨어지지 않았는지를 따지며, 3년 이상은 그 기간 전체 주가가 있는(그 전에 상장한) 종목만 봅니다. 또 <b>최근 영업이익 흑자</b>(3년 중 2년 이상 흑자)인 종목만 남깁니다. 점수 100 = <b>꾸준함 40</b> · <b>하락 방어 20</b> · <b>상승 20</b> · <b>실적 20</b>. 지난 흐름을 규칙으로 고른 참고 목록이며 앞으로의 상승을 보장하지 않습니다.</p><p class="note" id="lpNote" style="margin:0 0 10px"><b>조정받은종목순위</b>의 종목 가운데 <b>3개월 최고가보다 10% 이상 내렸고, 흑자이며, 정부가 밀거나 앞으로 커질 산업</b>에 속한 종목만 골라 100점으로 순위를 매깁니다. <b>실적 30</b>(최근 실적 20·3년 꾸준함 10) · <b>미래산업·정책 25</b> · <b>전망 20</b>(올해 예상 이익 증가율·증권사 목표가) · <b>조정 15</b> · <b>거래량 10</b>. 3년 중 흑자가 한 해뿐이면 10점을 깎고, 한 해도 없으면 뺍니다. 75점 이상 <b>장기보유 추천</b>, 65점 이상 <b>관심</b>. 규칙으로 고른 참고 목록이며, 과거 수익률로 검증한 점수가 아닙니다.</p><div class="chips" id="lpField" role="group" aria-label="산업 분야"></div><p class="sub" id="lpStat" style="margin:8px 0"></p><div id="lpBody"></div></div></div>
   </div>
   <div class="rgrid" id="longGrid"></div>
 </section>
@@ -5363,16 +5363,39 @@ function longCard(x,i){
   </article>`;
 }
 /* 국내 장기보유 추천: 조정받은종목 중 흑자·미래산업·정책 분야 종목 순위 (계산은 서버 kr_long_pick) */
-const LP={uni:store.get("lpUni","all")==="watch"?"watch":"all",field:"",all:{d:null,at:0,key:""},watch:{d:null,at:0,key:""},busy:"",err:""};
+const LP={uni:["watch","up"].includes(store.get("lpUni","all"))?store.get("lpUni","all"):"all",field:"",per:store.get("upPer","m6"),all:{d:null,at:0,key:""},watch:{d:null,at:0,key:""},up:{d:null,at:0,key:""},busy:"",err:""};
 const lpGrade=s=>s>=75?["core","장기보유 추천"]:s>=65?["good","관심"]:["watch","지켜보기"];
 const lpRows=()=>((LP.all.d&&LP.all.d.rows)||[]);
-async function lpLoad(u=LP.uni,force){const T=LP[u],S=u==="watch"?krWatch().slice().sort():[],key=S.join(",");if(LP.busy)return;if(u==="watch"&&!S.length){T.d={rows:[],drop:[],pool:0};return lpRender();}
+async function lpLoad(u=LP.uni,force){const T=LP[u],S=u!=="all"?krWatch().slice().sort():[],key=S.join(",");if(LP.busy)return;if(u==="watch"&&!S.length){T.d={rows:[],drop:[],pool:0};return lpRender();}
   if(!force&&T.d&&T.key===key&&Date.now()-T.at<300000)return lpRender();
   LP.busy=u;LP.err="";if(T.key!==key)T.d=null;lpRender();
-  try{const d=await api("/api/kr/long-pick"+(S.length?"?syms="+S.join(","):""));if(d.error)throw new Error(d.error);T.d=d;T.at=Date.now();T.key=key;for(const r of d.rows)NAMES[r.symbol]=NAMES[r.symbol]||r.name;}catch(e){LP.err=e.message||String(e);}
+  try{const d=await api((u==="up"?"/api/kr/uptrend":"/api/kr/long-pick")+(S.length?"?syms="+S.join(","):""));if(d.error)throw new Error(d.error);T.d=d;T.at=Date.now();T.key=key;for(const r of d.rows)NAMES[r.symbol]=NAMES[r.symbol]||r.name;}catch(e){LP.err=e.message||String(e);}
   LP.busy="";if(view==="long"&&LP.uni!==u)return lpLoad();lpRender();if(view==="dash")renderDash();}
+/* 우상향우수종목: 고른 기간 동안 꾸준히 오른 흑자 우량주를 점수 순위로 (계산은 서버 kr_uptrend) */
+const UPP={d1:"1일",w1:"1주",m1:"1개월",m3:"3개월",m6:"6개월",y1:"1년",y3:"3년",y5:"5년",y10:"10년"};
+// 기간별 그래프 자료: 1일·1주 = 5분봉, 1개월~1년 = 일봉, 3년 이상 = 주봉
+const upSrc=(r,k)=>k==="d1"||k==="w1"?r.im||[]:["y3","y5","y10"].includes(k)?r.wk||[]:r.pts;
+const upUnit=k=>k==="d1"||k==="w1"?"오른 5분봉":["y3","y5","y10"].includes(k)?"오른 주":"오른 날";
+function upSpk(r,cut,k){const P=upSrc(r,k).filter(p=>p[0]>=cut);if(P.length<2)return "";const W=180,H=40,pd=4,v=P.map(p=>p[1]),mn=Math.min(...v),mx=Math.max(...v),rg=mx-mn||1;
+  const X=i=>pd+i*(W-2*pd)/(v.length-1),Y=c=>pd+(mx-c)/rg*(H-2*pd),fd=d=>d.length>8?`${+d.slice(4,6)}/${+d.slice(6,8)} ${d.slice(8,10)}:${d.slice(10)}`:`${d.slice(2,4)}.${+d.slice(4,6)}/${+d.slice(6)}`;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;margin-top:4px" role="img" aria-label="${esc(r.name)} 종가 그래프"><title>${fd(P[0][0])} ~ 오늘 종가</title><line x1="${X(0)}" y1="${Y(v[0])}" x2="${X(v.length-1)}" y2="${Y(v[v.length-1])}" stroke="#94a3b8" stroke-dasharray="3 3"/><path d="${v.map((c,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(c).toFixed(1)}`).join("")}" fill="none" stroke="#dc2626" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${X(v.length-1)}" cy="${Y(v[v.length-1])}" r="3" fill="#0f172a"/></svg>`;}
+function upRender(){const B=document.getElementById("lpBody"),T=LP.up,d=T.d,ST=document.getElementById("lpStat");document.getElementById("lpField").innerHTML="";
+  const seg=`<div class="perbar" id="upPer" role="group" aria-label="우상향 기간" style="margin:0 0 8px">${Object.entries(UPP).map(([k,n])=>`<button type="button" data-upp="${k}" aria-pressed="${k===LP.per}">${n} 우상향</button>`).join("")}</div>`;
+  if(!d){ST.textContent="";B.innerHTML=seg+`<div class="empty">${LP.err?"불러오지 못했습니다: "+esc(LP.err):"시가총액 상위 400종목의 1년 흐름과 실적을 살펴보는 중… (처음엔 15~30초 걸립니다)"}</div>`;return;}
+  const k=LP.per,PL=UPP[k],R=d.rows.filter(r=>r.sc[k]).sort((a,b)=>b.sc[k].score-a.sc[k].score||b.per[k].r2-a.per[k].r2),pc=v=>(v>=0?"+":"")+(v*100).toFixed(1)+"%";
+  ST.textContent=`${new Date(T.at||Date.now()).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} 기준 · 시가총액 상위+관심종목 ${d.pool}종목 중 ${PL} 동안 꾸준히 오른 흑자 우량주 ${R.length}종목 (점수 높은 순)${LP.busy?" · 새로 받는 중…":""}`;
+  const bar=(l,v,m)=>`<div class="lp"><span>${l}</span><span class="meter"><i style="width:${v/m*100}%"></i></span><b>${v}<small>/${m}</small></b></div>`;
+  B.innerHTML=seg+(R.length?`<div class="tw"><table class="nrtab lptab"><thead><tr><th>순위</th><th class="l">종목 · ${PL} 그래프</th><th class="l">우상향 우수 점수</th><th class="l">근거</th><th>현재가 · 등락<br><span class="th2">시가총액</span></th></tr></thead><tbody>${R.map((r,i)=>{const s=r.symbol,m=r.per[k],S=r.sc[k],P=S.parts,g=S.score>=75?["core","우상향 우수"]:S.score>=60?["good","우상향 양호"]:["watch","지켜보기"],ops=r.ops||[];
+    return `<tr><td class="num"><b style="font-size:17px">${i+1}</b></td><td class="l"><div class="nm"${holdOf(s)?' style="color:#dc2626"':""}>${esc(r.name)}${vTag(s)}${addWBtn(s)}</div><span class="cd">${codeOf(s)}${grpOf(s)?" · "+esc(grpOf(s)):""}</span><div class="pbbf">${briefBtn(s)} <button type="button" class="btn ghost sm" data-lpan="${s}" style="padding:2px 8px;font-size:12px">상세 보기</button></div>${upSpk(r,m.from,k)}</td>
+      <td class="l lpsc"><span class="lg ${g[0]}" style="margin:0 0 5px">${S.score}점 · ${g[1]}</span><div class="lparts">${bar("꾸준함",P[0],40)}${bar("하락 방어",P[1],20)}${bar("상승",P[2],20)}${bar("실적",P[3],20)}</div></td>
+      <td class="l lpwhy"><ul><li><b>상승</b> ${PL} 동안 <span class="up">${pc(m.ret)}</span> · ${upUnit(k)} ${Math.round(m.upDays*100)}%</li><li><b>꾸준함</b> 직선에 가까운 정도 ${Math.round(m.r2*100)}/100</li><li><b>하락 방어</b> 기간 중 최대 낙폭 <span class="down">${pc(m.mdd)}</span> · 최고가 대비 ${pc(m.fromHi)}</li><li><b>실적</b> 최근 ${ops.length}년 영업이익 ${ops.map(v=>fmtEok(v).replace(/^\+/,"")).join(" → ")}</li>${r.ok.length>1?`<li><b>다른 기간</b> ${r.ok.filter(x=>x!==k).map(x=>UPP[x]).join("·")}도 우상향</li>`:""}</ul></td>
+      <td class="num"><b>${fmtP(r.price,s)}</b>${r.chgPct!=null?`<div class="${cls(r.chgPct)}" style="font-size:12px">${fmtPct(r.chgPct,false)}</div>`:""}<div class="cd" style="margin-top:6px">${r.mcap>=10000?(r.mcap/10000).toFixed(1)+"조":Math.round(r.mcap).toLocaleString("ko-KR")+"억"}</div></td></tr>`;}).join("")}</tbody></table></div>`:`<div class="empty">${PL} 동안 조건에 맞게 꾸준히 오른 종목이 없습니다. 다른 기간을 눌러 보세요.</div>`)
+    +(d.drop&&d.drop.length?`<details style="margin-top:12px"><summary class="sub" style="cursor:pointer">흐름은 좋지만 실적 때문에 빠진 종목 ${d.drop.length}개</summary><p class="sub" style="line-height:1.8">${d.drop.map(x=>`${esc(x.name)} (${esc(x.why)})`).join(", ")}</p></details>`:"");
+  rowLights("#lpBody");}
 function lpRender(){const B=document.getElementById("lpBody");if(!B||market!=="KR")return;
   document.querySelectorAll("#lpUni button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lu===LP.uni));
+  document.getElementById("upNote").hidden=LP.uni!=="up";document.getElementById("lpNote").hidden=LP.uni==="up";
+  if(LP.uni==="up")return upRender();
   const T=LP[LP.uni],d=T.d,HN=LP.uni==="all"?"전체종목(거래대금 상위)":"국내 관심종목",ST=document.getElementById("lpStat"),FB=document.getElementById("lpField");
   if(!d){FB.innerHTML="";ST.textContent="";B.innerHTML=`<div class="empty">${LP.err?"불러오지 못했습니다: "+esc(LP.err):"조정·실적·전망 자료를 모으는 중… (처음엔 10~20초 걸립니다)"}</div>`;return;}
   const A=d.rows.map((r,i)=>({...r,n:i+1})),cnt={};for(const r of A)cnt[r.fieldName]=(cnt[r.fieldName]||0)+1;if(LP.field&&!cnt[LP.field])LP.field="";
@@ -5392,7 +5415,7 @@ function lpRender(){const B=document.getElementById("lpBody");if(!B||market!=="K
 document.getElementById("lpUni").addEventListener("click",e=>{const b=e.target.closest("[data-lu]");if(!b)return;LP.uni=b.dataset.lu;store.set("lpUni",LP.uni);LP.err="";lpRender();lpLoad();});
 document.getElementById("lpReload").addEventListener("click",()=>{if(market==="KR")lpLoad(LP.uni,true);else longScan("US",true);});
 document.getElementById("lpField").addEventListener("click",e=>{const b=e.target.closest("[data-lf]");if(b){LP.field=b.dataset.lf;lpRender();}});
-document.getElementById("lpBody").addEventListener("click",e=>{const b=e.target.closest("[data-lpan]");if(b)openAnPop(b.dataset.lpan);else if(e.target.closest("[data-addwr]"))setTimeout(lpRender,300);});
+document.getElementById("lpBody").addEventListener("click",e=>{const u=e.target.closest("[data-upp]");if(u){LP.per=u.dataset.upp;store.set("upPer",LP.per);return lpRender();}const b=e.target.closest("[data-lpan]");if(b)openAnPop(b.dataset.lpan);else if(e.target.closest("[data-addwr]"))setTimeout(lpRender,300);});
 setInterval(()=>{if(view==="long"&&market==="KR"&&!document.hidden){const z=zoned("Asia/Seoul");if(!["Sat","Sun"].includes(z.wd)&&z.m>=540&&z.m<935)lpLoad();}},60000);
 function renderLong(){
   const m=market,S=longState[m],KR=m==="KR";
@@ -6583,10 +6606,10 @@ document.getElementById("wqPanel").addEventListener("click",e=>{const q=x=>e.tar
 setInterval(()=>{if(view==="watch"&&WQ.k&&!document.hidden)wqLoad();},30000);
 function mkNear(o){  // o: {k:"lr"|"hr", hi:bool, view}
   const X={uni:store.get(o.k+"Uni",o.hi?"all":"watch"),per:store.get(o.k+"Per","m3"),ord:store.get(o.k+"Ord","asc"),busy:false},$=id=>document.getElementById(o.k+id),W=o.hi?"최고가":"최저가";
-  const PL=()=>({m6:"6개월",m3:"3개월",m1:"1개월",d10:"10일",d5:"일주일"})[X.per]||"3개월";
+  const PL=()=>({y1:"1년",m6:"6개월",m3:"3개월",m1:"1개월",d10:"10일",d5:"일주일"})[X.per]||"3개월";
   // 고른 기간 안의 일봉과 그 안의 최저가(또는 최고가)
   function win(r){const A=r.pts||[];if(!A.length)return null;let P;
-    {let d;const t=new Date();if(X.per==="d5"||X.per==="d10")d=new Date(t.getFullYear(),t.getMonth(),t.getDate()-(X.per==="d10"?10:7));else{const m=+X.per.slice(1);d=new Date(t.getFullYear(),t.getMonth()-m,1);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(t.getDate(),last));}
+    {let d;const t=new Date();if(X.per==="d5"||X.per==="d10")d=new Date(t.getFullYear(),t.getMonth(),t.getDate()-(X.per==="d10"?10:7));else{const m=X.per==="y1"?12:+X.per.slice(1);d=new Date(t.getFullYear(),t.getMonth()-m,1);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(t.getDate(),last));}
       const cut=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;P=A.filter(p=>p[0]>=cut);}
     if(!P.length)P=A.slice(-1);let j=0;for(let i=1;i<P.length;i++)if(o.hi?P[i][3]>P[j][3]:P[i][2]<P[j][2])j=i;
     let lo=Infinity,hi=-Infinity;for(const p of P){if(p[2]<lo)lo=p[2];if(p[3]>hi)hi=p[3];}
@@ -7078,9 +7101,11 @@ function schRender(){const B=document.getElementById("schBody"),s=SCH.s;schRecen
   if(!s){B.innerHTML=`<div class="card"><div class="empty">위 칸에 종목 이름을 넣고 검색하세요.</div></div>`;return;}
   const d=SCH.d[s];if(!d){B.innerHTML=`<div class="card"><div class="empty">${esc(nameOf(s))} 분석 중…</div></div>`;return;}
   const wi=watch.findIndex(x=>x.s===s),w=wi>=0?watch[wi]:null,ok=!d.error,auto=ok?buyAutoVal(s,d):null,buy=w&&w.buy!=null?w.buy:auto;
+  // 종목명 바로 오른쪽 '＋관심종목': 누르면 추가. 이미 있으면 '✓ 관심종목' → 누르면 관심종목의 그 줄로 이동
+  const addB=wi>=0?`<button type="button" class="rkadd in" data-goto="${s}" title="관심종목에 있는 종목입니다. 누르면 관심종목 화면의 그 줄로 이동">✓ 관심종목</button>`:`<button type="button" class="rkadd" data-rkadd="${s}" title="관심종목에 추가">＋관심종목</button>`;
   const buys=`<div class="wbuys"><div class="wbl">내 목표 매수가</div><b style="font-size:15px">${buy!=null?fmtP(buy,s):"-"}</b>${w?`<div><button type="button" class="btn ghost sm" data-schgo="${s}" style="padding:2px 8px;font-size:12px">관심종목에서 수정</button></div>`:auto?`<div class="cd">자동 (3개월 최저·현재가 중간)</div>`:""}<div class="wbl">6개월 최저가</div>${lowHtml(d,s)}<div class="wbl">자동 1차 매수가</div><b style="color:var(--teal-2)">${ok&&d.plan?fmtP(d.plan.e1,s):"-"}</b></div>`;
   B.innerHTML=`<div class="card"><div class="cb tw"><table><thead><tr><th class="l">종목</th><th>현재가<br><span class="th2">내 목표 매수가<br>6개월 최저가<br>자동 1차 매수가</span></th><th>등락</th><th>신호</th><th>자동 1차 매도가</th><th>내 목표 매도가</th></tr></thead>
-    <tbody><tr><td class="l"><div class="wkwrap"><div class="wkinfo">${wName(s,ok?d:null,wi>=0)}${wi<0?addWBtnB(s):""}${briefBtn(s)}${tpBtn(s)}${rankBtns(s)}${memoOf(s)}${ok?fairHtml(s,d.price):""}</div><div class="wkg">${spkHtml(s,true)}<div class="schwdx">${schDays(s,d)}</div></div></div></td>
+    <tbody><tr><td class="l"><div class="wkwrap"><div class="wkinfo">${wName(s,ok?d:null,wi>=0).replace(holdBtn(s),addB+holdBtn(s))}${briefBtn(s)}${tpBtn(s)}${rankBtns(s)}${memoOf(s)}${ok?fairHtml(s,d.price):""}</div><div class="wkg">${spkHtml(s,true)}<div class="schwdx">${schDays(s,d)}</div></div></div></td>
     ${ok?`<td class="num">${wPxCell(d,s)}${buys}</td><td class="num">${wChgCell(d,s)}</td><td><span class="pill ${d.level}">${LV[d.level]}</span></td><td class="num up" style="font-weight:600">${d.plan?fmtP(d.plan.t1,s):"-"}</td><td class="num">${w&&w.sell!=null?fmtP(w.sell,s):"-"}</td>`:`<td colspan="5" class="l muted">${esc(d.error)}</td>`}</tr></tbody></table></div>
     <div class="cb" style="padding-top:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${ok?`<button type="button" class="btn sm" data-pop="${s}">차트·매수·매도 시점 자세히 보기</button>`:""}<span class="sub">${d._at?new Date(d._at).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})+" 기준":""}</span></div></div>`;
   paintLights();paintRanks();}
@@ -7131,7 +7156,7 @@ setInterval(()=>{if(view==="search"&&SCH.s&&!document.hidden&&liveMarketOpen(isK
     if(box.hidden||rq!==q||on<0)await run();if(inp.value.trim()!==q)return;if(rows[on])pick(on);else toast(`"${q}" 종목을 찾지 못했습니다.`);});}
 document.getElementById("schRecent").addEventListener("click",e=>{const b=e.target.closest("[data-sch]");if(b){schGo(b.dataset.sch);return;}if(e.target.closest("[data-schclr]")){SCH.recent=[];store.set("schRecent",[]);schRecent();}});
 document.getElementById("schBody").addEventListener("click",e=>{const g=e.target.closest("[data-schgo]");if(g){setView("watch");setTimeout(()=>gotoWatchRow(g.dataset.schgo),300);}});
-document.addEventListener("click",e=>{if(view==="search"&&e.target.closest("#schBody [data-addwr],#schBody [data-wdel]"))setTimeout(schRender,300);},true);
+document.addEventListener("click",e=>{if(view==="search"&&e.target.closest("#schBody [data-rkadd],#schBody [data-wdel]"))setTimeout(schRender,300);},true);
 function setView(v){if(typeof closeAnPop==="function")closeAnPop();if(v!==view&&view==="watch"&&typeof watchDirty==="function"&&editLockMsg())return;const bm=document.getElementById("briefModal");if(bm&&!bm.hidden){bm.hidden=true;briefFor=null;}const rm=document.getElementById("rankModal");if(rm&&!rm.hidden){rm.hidden=true;rankFor=null;}if(v!=="analyze"&&typeof anBack!=="undefined"){anBack=null;const bb=document.getElementById("anBackBar");if(bb)bb.hidden=true;}view=v;store.set("view",v);
   document.querySelectorAll("[data-view]").forEach(s=>s.hidden=s.dataset.view!==v);
   document.querySelectorAll("#side button").forEach(b=>b.dataset.v===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
