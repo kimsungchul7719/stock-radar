@@ -2,3 +2,9 @@ pin.txt
 api_key.txt
 .claude/
 __pycache__/
+last_good.json*
+chg_hist.json*
+sor_samples.json*
+hold.json*
+jump_log.json*
+backup/
