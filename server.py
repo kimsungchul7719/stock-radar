@@ -357,6 +357,26 @@ def _reg_min(code, day, ttl):
     return out
 
 
+def _ohlc_reg(m):
+    """장이 끝난 뒤 네이버 실시간 종가엔 시간외 단일가·NXT 가 섞이므로, 최근 거래일 15:30 정규장 종가로 바꾸고 등락률도 다시 계산"""
+    day = _latest_day()
+    if not day:
+        return m
+    n = dt.datetime.now(KST)
+    final = day < n.strftime("%Y%m%d") or n.hour * 60 + n.minute >= 1205
+    codes = [c for c, o in m.items() if o.get("close")]
+    got = dict(zip(codes, _pool.map(lambda c: _reg_min(c, day, 1e9 if final else 600), codes)))
+    out = {}
+    for c, o in m.items():
+        g = got.get(c)
+        if not g or not o.get("close"):
+            out[c] = o
+            continue
+        prev = o["close"] / (1 + o["chgPct"] / 100)
+        out[c] = {**o, "close": g[1], "chgPct": (g[1] / prev - 1) * 100 if prev else o["chgPct"], "ses": "reg"}
+    return out
+
+
 def _reg_market_rows():
     """_kr_market_rows 와 같은 모양이되 정규장 값만. 장중엔 실시간, 장이 끝나면 그날 정규장 종가 (다음 정규장 시작 전까지)"""
     d = cached(("kr_market_rows",), 60, _kr_market_rows)
@@ -4487,6 +4507,8 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/api/kr/ohlc":  # 순위표 캔들 실시간 갱신용 (정규장 시·고·저·현재가)
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:400]
                 m = _ohlc_map(codes, qs.get("live", [""])[0] == "1")
+                if qs.get("reg", [""])[0] == "1" and not _krx_open_now():
+                    m = _ohlc_reg(m)
                 return self._json({"rows": m, "fetchedAt": int(time.time()), "open": _krx_open_now()})
             if u.path == "/api/kr/jump":  # 순간변동알림: 실시간 감시 값
                 return self._json(kr_jump())
