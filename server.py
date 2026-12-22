@@ -1763,6 +1763,7 @@ def kr_uptrend(syms=None, down=False):
 
 
 SWING_PER = {"m1": 1, "m3": 3, "m6": 6, "y1": 12}
+SWING_DAYS = {"d1": 1, "d2": 2, "d3": 3}   # 최근 N거래일
 
 
 def _naver_daily_1y(code):
@@ -1813,16 +1814,21 @@ def kr_swing():
             today = P[-1][0]
             day = [(P[i][0], (P[i][1] / P[i - 1][1] - 1) * 100) for i in range(1, len(P)) if P[i - 1][1]]
             per = {}
-            for k, mo in SWING_PER.items():
-                cut = _months_ago(today, mo)
+            for k, mo in list(SWING_PER.items()) + list(SWING_DAYS.items()):
+                if k in SWING_DAYS:  # 최근 N거래일: 기준일 = N거래일 전 종가
+                    cut = P[max(0, len(P) - mo - 1)][0]
+                else:
+                    cut = _months_ago(today, mo)
                 D = [x for x in day if x[0] > cut]
                 if not D:
                     continue
                 ups = [x for x in D if x[1] >= 8]
                 dns = [x for x in D if x[1] <= -8]
                 seg = [p for p in P if p[0] >= cut]
-                per[k] = {"n": len(ups) + len(dns), "up": len(ups), "dn": len(dns), "days": len(D), "full": P[0][0] <= cut,
+                per[k] = {"n": len(ups) + len(dns), "up": len(ups), "dn": len(dns), "days": len(D), "full": P[0][0] <= cut if k not in SWING_DAYS else len(D) >= mo,
                           "avg": round(sum(abs(x[1]) for x in D) / len(D), 2),
+                          "upAvg": round(sum(x[1] for x in D if x[1] > 0) / max(1, sum(1 for x in D if x[1] > 0)), 2),
+                          "dnAvg": round(sum(-x[1] for x in D if x[1] < 0) / max(1, sum(1 for x in D if x[1] < 0)), 2),
                           "maxUp": max(D, key=lambda x: x[1]), "maxDn": min(D, key=lambda x: x[1]),
                           "ret": round((seg[-1][1] / seg[0][1] - 1) * 100, 2) if seg and seg[0][1] else None,
                           "hits": [[x[0], round(x[1], 2)] for x in ups + dns], "from": cut}
