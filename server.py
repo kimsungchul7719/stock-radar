@@ -298,7 +298,8 @@ def _ohlc_chunk(chunk, live=False):
                 if (x.get("compareToPreviousPrice") or {}).get("name") in ("FALLING", "LOWER_LIMIT"):
                     diff = -abs(diff)
                 out[x.get("itemCode")] = {"open": o, "high": h, "low": lo, "close": c,
-                                          "chgPct": (diff / (c - diff) * 100) if c - diff else 0, "ses": "krx"}
+                                          "chgPct": (diff / (c - diff) * 100) if c - diff else 0, "ses": "krx",
+                                          "tday": (x.get("localTradedAt") or "")[:10].replace("-", "")}
         return out
     try:
         # 장중(정규장, 캔들챠트순위는 NXT 아침·저녁장 포함)엔 실시간에 가깝게 (5초), 그 밖엔 30초
@@ -359,15 +360,22 @@ def _reg_min(code, day, ttl):
 
 def _ohlc_reg(m):
     """장이 끝난 뒤 네이버 실시간 종가엔 시간외 단일가·NXT 가 섞이므로, 최근 거래일 15:30 정규장 종가로 바꾸고 등락률도 다시 계산"""
-    day = _latest_day()
-    if not day:
-        return m
     n = dt.datetime.now(KST)
-    final = day < n.strftime("%Y%m%d") or n.hour * 60 + n.minute >= 1205
-    codes = [c for c, o in m.items() if o.get("close")]
-    got = dict(zip(codes, _pool.map(lambda c: _reg_min(c, day, 1e9 if final else 600), codes)))
+    today, mins = n.strftime("%Y%m%d"), n.hour * 60 + n.minute
+    # 날짜는 시세 자체의 거래일을 씀 — 일봉 목록이 늦게 갱신되면 하루 전 종가와 전일 종가를 견줘 전부 0%가 됨
+    pre = {c for c, o in m.items() if mins < 540 and o.get("tday") == today}  # 아침 NXT 시간: 전일 종가가 이미 하루 밀려 있음
+    snap = {r["code"]: r for r in _reg_market_rows()["rows"] if r.get("reg")} if pre else {}
+    codes = [c for c, o in m.items() if o.get("close") and o.get("tday") and c not in pre]
+
+    def last(c):
+        day = m[c]["tday"]
+        return _reg_min(c, day, 1e9 if day < today or mins >= 1205 else 600)
+    got = dict(zip(codes, _pool.map(last, codes)))
     out = {}
     for c, o in m.items():
+        if c in snap:
+            out[c] = {**o, "close": snap[c]["price"], "chgPct": snap[c]["chgPct"], "ses": "reg"}
+            continue
         g = got.get(c)
         if not g or not o.get("close"):
             out[c] = o
