@@ -298,7 +298,8 @@ def _ohlc_chunk(chunk, live=False):
                 if (x.get("compareToPreviousPrice") or {}).get("name") in ("FALLING", "LOWER_LIMIT"):
                     diff = -abs(diff)
                 out[x.get("itemCode")] = {"open": o, "high": h, "low": lo, "close": c,
-                                          "chgPct": (diff / (c - diff) * 100) if c - diff else 0, "ses": "krx"}
+                                          "chgPct": (diff / (c - diff) * 100) if c - diff else 0, "ses": "krx",
+                                          "tday": (x.get("localTradedAt") or "")[:10].replace("-", "")}
         return out
     try:
         # 장중(정규장, 캔들챠트순위는 NXT 아침·저녁장 포함)엔 실시간에 가깝게 (5초), 그 밖엔 30초
@@ -354,6 +355,33 @@ def _reg_min(code, day, ttl):
         return None
     late = [(p, v) for t, p, v in bars if t > "1530"]
     _reg_c[(day, code)] = out = (time.time(), px, sum(v for _, v in late), sum(p * v for p, v in late) / 1e6)
+    return out
+
+
+def _ohlc_reg(m):
+    """장이 끝난 뒤 네이버 실시간 종가엔 시간외 단일가·NXT 가 섞이므로, 최근 거래일 15:30 정규장 종가로 바꾸고 등락률도 다시 계산"""
+    n = dt.datetime.now(KST)
+    today, mins = n.strftime("%Y%m%d"), n.hour * 60 + n.minute
+    # 날짜는 시세 자체의 거래일을 씀 — 일봉 목록이 늦게 갱신되면 하루 전 종가와 전일 종가를 견줘 전부 0%가 됨
+    pre = {c for c, o in m.items() if mins < 540 and o.get("tday") == today}  # 아침 NXT 시간: 전일 종가가 이미 하루 밀려 있음
+    snap = {r["code"]: r for r in _reg_market_rows()["rows"] if r.get("reg")} if pre else {}
+    codes = [c for c, o in m.items() if o.get("close") and o.get("tday") and c not in pre]
+
+    def last(c):
+        day = m[c]["tday"]
+        return _reg_min(c, day, 1e9 if day < today or mins >= 1205 else 600)
+    got = dict(zip(codes, _pool.map(last, codes)))
+    out = {}
+    for c, o in m.items():
+        if c in snap:
+            out[c] = {**o, "close": snap[c]["price"], "chgPct": snap[c]["chgPct"], "ses": "reg"}
+            continue
+        g = got.get(c)
+        if not g or not o.get("close"):
+            out[c] = o
+            continue
+        prev = o["close"] / (1 + o["chgPct"] / 100)
+        out[c] = {**o, "close": g[1], "chgPct": (g[1] / prev - 1) * 100 if prev else o["chgPct"], "ses": "reg"}
     return out
 
 
@@ -1620,7 +1648,7 @@ def _up_metric(P):
 
 
 # 기간별 우상향 조건: (개월, 최소 상승률, 허용 최대 낙폭, 최고가 대비 허용 하락) — 길수록 기준을 넓힘
-UP_RULE = {"d1": (0, 0.02, 0.05, 0.03), "w1": (0, 0.04, 0.10, 0.05), "d10": (0, 0.05, 0.12, 0.06), "m1": (1, 0.07, 0.15, 0.08), "m3": (3, 0.10, 0.30, 0.15), "m6": (6, 0.10, 0.30, 0.15), "y1": (12, 0.10, 0.30, 0.15),
+UP_RULE = {"d1": (0, 0.02, 0.05, 0.03), "d3": (0, 0.03, 0.07, 0.04), "w1": (0, 0.04, 0.10, 0.05), "d10": (0, 0.05, 0.12, 0.06), "m1": (1, 0.07, 0.15, 0.08), "m3": (3, 0.10, 0.30, 0.15), "m6": (6, 0.10, 0.30, 0.15), "y1": (12, 0.10, 0.30, 0.15),
            "y3": (36, 0.20, 0.40, 0.20), "y5": (60, 0.30, 0.45, 0.20), "y10": (120, 0.50, 0.60, 0.30)}
 UP_R2 = {"y10": 0.55}  # 꾸준함(R²) 최소값, 없으면 0.6 — 10년은 코로나 급락 등이 끼어 조금 낮춤
 
@@ -1652,7 +1680,7 @@ def _dn_score(m, ops, k="m6"):
 
 
 def _im5d(sym):
-    """최근 1개월 15분봉 종가 [(YYYYMMDDHHMM, 종가)] — 1일·1주·10일 우상향 계산용"""
+    """최근 1개월 15분봉 종가 [(YYYYMMDDHHMM, 종가)] — 1일·3일·1주·10일 우상향 계산용"""
     def load():
         r = _fetch_chart(sym, "1mo", "15m")
         return [[dt.datetime.fromtimestamp(b[0], KST).strftime("%Y%m%d%H%M"), round(b[4], 2)] for b in r.get("bars") or [] if b[4]] or None
@@ -1696,7 +1724,7 @@ def kr_uptrend(syms=None, down=False):
             P, today = b["pts"], b["pts"][-1][0]
             per = {}
             for k, (mo, *_r) in UP_RULE.items():
-                if k in ("d1", "w1", "d10"):  # 15분봉: 마지막 거래일 하루 · 최근 5거래일 · 최근 10일(달력)
+                if k in ("d1", "d3", "w1", "d10"):  # 15분봉: 마지막 거래일 하루 · 최근 3거래일 · 최근 5거래일 · 최근 10일(달력)
                     if not I:
                         per[k] = None
                         continue
@@ -1704,7 +1732,7 @@ def kr_uptrend(syms=None, down=False):
                     if len(days) < 5:  # 새로 상장해 15분봉이 5거래일도 안 되면 뺌
                         per[k] = None
                         continue
-                    cut = (days[-1] if k == "d1" else days[-5] if k == "w1" else
+                    cut = (days[-1] if k == "d1" else days[-3] if k == "d3" else days[-5] if k == "w1" else
                            (dt.datetime.strptime(I[-1][0][:8], "%Y%m%d") - dt.timedelta(days=10)).strftime("%Y%m%d"))
                     per[k] = _up_metric([p for p in I if p[0][:8] >= cut])
                     continue
@@ -1720,8 +1748,8 @@ def kr_uptrend(syms=None, down=False):
                 cand.append({"symbol": s, "code": r["code"], "name": r["name"], "market": r["market"], "price": r["price"],
                              "chgPct": r["chgPct"], "mcap": r["mcap"], "per": per, "ok": list(ok),
                              "pts": [[p[0], p[1]] for p in P], **({"wk": W} if any(UP_RULE[k][0] > 12 for k in ok) else {}),
-                             **({"im": [p for p in I if p[0] >= min(ok[x]["from"] for x in ("d1", "w1", "d10") if x in ok)]}  # 그래프용 15분봉 (필요한 기간만)
-                                if any(x in ok for x in ("d1", "w1", "d10")) else {})})
+                             **({"im": [p for p in I if p[0] >= min(ok[x]["from"] for x in ("d1", "d3", "w1", "d10") if x in ok)]}  # 그래프용 15분봉 (필요한 기간만)
+                                if any(x in ok for x in ("d1", "d3", "w1", "d10")) else {})})
         with ThreadPoolExecutor(max_workers=12) as ex:
             outs = list(ex.map(lambda g: _long_outlook(g["symbol"]), cand))
         rows, drop = [], []
@@ -1740,6 +1768,84 @@ def kr_uptrend(syms=None, down=False):
             rows.append(g)
         return {"rows": rows, "drop": drop, "pool": len(pool), "fetchedAt": int(time.time())}
     return cached(("kr_up", down, tuple(sorted(syms or []))), 600, load) or {"error": "자료를 불러오지 못했습니다"}
+
+
+SWING_PER = {"m1": 1, "m3": 3, "m6": 6, "y1": 12}
+SWING_DAYS = {"d1": 1, "d2": 2, "d3": 3}   # 최근 N거래일
+
+
+def _naver_daily_1y(code):
+    """네이버 KRX 정규장 일봉 종가 약 1년치 [(YYYYMMDD, 종가)] — 조정폭높은순위용 (야후보다 종가가 정확)"""
+    def load():
+        raw = urllib.request.urlopen(urllib.request.Request(
+            f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count=262&requestType=0",
+            headers={"User-Agent": UA}), timeout=10).read().decode("euc-kr", "replace")
+        return [[a, float(c)] for a, c in re.findall(r'data="(\d{8})\|[^|]*\|[^|]*\|[^|]*\|([\d.]+)\|', raw) if float(c) > 0] or None
+    try:
+        return cached(("nday1y", code), 1800, load)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def kr_swing():
+    """조정폭높은순위: 섹터별상위5분석의 섹터별 상위 5종목 중 거래대금 30억 이상·최근 실적이 좋은 종목을
+    기간(1·3·6개월·1년) 안에 하루 등락률이 +8% 이상 또는 -8% 이하였던 횟수가 많은 순으로"""
+    def load():
+        s5 = kr_sec5()
+        if s5.get("error"):
+            return s5
+        pick = {}
+        for sec in s5["sectors"]:
+            for i, c in enumerate(sec["stocks"]):
+                g = pick.setdefault(c["symbol"], {**c, "secs": []})
+                g["secs"].append({"name": sec["name"], "rank": sec["rank"], "pos": i + 1})
+        rows, drop = [], []
+        good = []
+        for g in pick.values():
+            f = g.get("fin") or {}
+            op4, opq, a, b = f.get("op4"), f.get("opQ"), f.get("opNow"), f.get("opPrev")
+            why = ("영업이익 자료 없음" if op4 is None and opq is None else
+                   "최근 4분기 영업적자" if (op4 or 0) <= 0 else
+                   "최근 분기 영업적자" if (opq or 0) <= 0 else
+                   "영업이익 감소 (전년 같은 분기 대비)" if a is not None and b is not None and b > 0 and a < b else
+                   "거래대금 30억 미만" if (g.get("tv") or 0) < 3000 else None)
+            if why:
+                drop.append({"symbol": g["symbol"], "name": g["name"], "why": why})
+            else:
+                good.append(g)
+        with ThreadPoolExecutor(max_workers=12) as ex:
+            bars = list(ex.map(lambda g: _naver_daily_1y(g["code"]), good))
+        for g, P in zip(good, bars):
+            if not P or len(P) < 2:
+                drop.append({"symbol": g["symbol"], "name": g["name"], "why": "일봉 자료 없음"})
+                continue
+            today = P[-1][0]
+            day = [(P[i][0], (P[i][1] / P[i - 1][1] - 1) * 100) for i in range(1, len(P)) if P[i - 1][1]]
+            per = {}
+            for k, mo in list(SWING_PER.items()) + list(SWING_DAYS.items()):
+                if k in SWING_DAYS:  # 최근 N거래일: 기준일 = N거래일 전 종가
+                    cut = P[max(0, len(P) - mo - 1)][0]
+                else:
+                    cut = _months_ago(today, mo)
+                D = [x for x in day if x[0] > cut]
+                if not D:
+                    continue
+                ups = [x for x in D if x[1] >= 8]
+                dns = [x for x in D if x[1] <= -8]
+                seg = [p for p in P if p[0] >= cut]
+                per[k] = {"n": len(ups) + len(dns), "up": len(ups), "dn": len(dns), "days": len(D), "full": P[0][0] <= cut if k not in SWING_DAYS else len(D) >= mo,
+                          "avg": round(sum(abs(x[1]) for x in D) / len(D), 2),
+                          "upAvg": round(sum(x[1] for x in D if x[1] > 0) / max(1, sum(1 for x in D if x[1] > 0)), 2),
+                          "dnAvg": round(sum(-x[1] for x in D if x[1] < 0) / max(1, sum(1 for x in D if x[1] < 0)), 2),
+                          "maxUp": max(D, key=lambda x: x[1]), "maxDn": min(D, key=lambda x: x[1]),
+                          "ret": round((seg[-1][1] / seg[0][1] - 1) * 100, 2) if seg and seg[0][1] else None,
+                          "hits": [[x[0], round(x[1], 2)] for x in ups + dns], "from": cut}
+            if not any(v["n"] for v in per.values()):
+                continue
+            g.update(per=per, pts=P)
+            rows.append(g)
+        return {"rows": rows, "drop": drop, "pool": len(pick), "fetchedAt": int(time.time())}
+    return cached(("kr_swing",), 600, load) or {"error": "자료를 불러오지 못했습니다"}
 
 
 def kr_low3m_all(market="all"):
@@ -4415,6 +4521,8 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/api/kr/ohlc":  # 순위표 캔들 실시간 갱신용 (정규장 시·고·저·현재가)
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:400]
                 m = _ohlc_map(codes, qs.get("live", [""])[0] == "1")
+                if qs.get("reg", [""])[0] == "1" and not _krx_open_now():
+                    m = _ohlc_reg(m)
                 return self._json({"rows": m, "fetchedAt": int(time.time()), "open": _krx_open_now()})
             if u.path == "/api/kr/jump":  # 순간변동알림: 실시간 감시 값
                 return self._json(kr_jump())
@@ -4431,6 +4539,8 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/api/kr/long-pick":  # 장기보유 추천
                 syms = [x for x in qs.get("syms", [""])[0].split(",") if re.match(r"^[0-9A-Z]{6}\.(KS|KQ)$", x)][:300]
                 return self._json(kr_long_pick(syms or None))
+            if u.path == "/api/kr/swing":  # 조정폭높은순위 (하루 ±8% 이상 움직인 횟수)
+                return self._json(kr_swing())
             if u.path == "/api/kr/uptrend":  # 장기보유 추천 › 우상향우수종목
                 syms = [x for x in qs.get("syms", [""])[0].split(",") if re.match(r"^[0-9A-Z]{6}\.(KS|KQ)$", x)][:300]
                 return self._json(kr_uptrend(syms or None, qs.get("down", [""])[0] == "1"))
