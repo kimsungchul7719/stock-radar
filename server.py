@@ -1770,6 +1770,178 @@ def kr_uptrend(syms=None, down=False):
     return cached(("kr_up", down, tuple(sorted(syms or []))), 600, load) or {"error": "자료를 불러오지 못했습니다"}
 
 
+# ───────── 우상향관리종목: 안랩·엔키화이트햇처럼 오르는 종목을 전 종목 일봉에서 찾음 ─────────
+_UW_CHART = "https://api.stock.naver.com/chart/domestic/item/"
+_uw_busy = threading.Event()
+
+
+def _uw_daily(code, days=210):
+    """네이버 KRX 일봉 [(YYYYMMDD, 종가, 거래량)] 최근 days일(달력)"""
+    n = dt.datetime.now(KST)
+    a = (n - dt.timedelta(days=days)).strftime("%Y%m%d")
+    for k in range(3):
+        try:
+            r = get_json(f"{_UW_CHART}{code}/day?startDateTime={a}0000&endDateTime={n.strftime('%Y%m%d')}2359", "https://m.stock.naver.com/") or []
+            return [[x["localDate"], x["closePrice"], x.get("accumulatedTradingVolume") or 0] for x in r if x.get("closePrice")]
+        except Exception:  # noqa: BLE001
+            time.sleep(0.3 * (k + 1))
+    return None
+
+
+def _uw_r2(c):
+    """로그 종가가 오르는 직선에 가까운 정도 0~1 (내리는 중이면 음수)"""
+    y = [math.log(v) for v in c]
+    n = len(y)
+    mx, my = (n - 1) / 2, sum(y) / n
+    sxy = sum((i - mx) * (v - my) for i, v in enumerate(y))
+    sxx = sum((i - mx) ** 2 for i in range(n))
+    syy = sum((v - my) ** 2 for v in y)
+    return (sxy * sxy / (sxx * syy) if syy else 0.0) * (1 if sxy > 0 else -1)
+
+
+def _uw_metric(b):
+    """일봉 → 우상향 지표. type: "steady"(안랩형, 몇 달째 상승) / "fast"(엔키형, 최근 급상승) / None"""
+    c = [x[1] for x in b]
+    n = len(c)
+    if n < 8:
+        return None
+
+    def ret(k):
+        return (c[-1] / c[-1 - k] - 1) * 100 if n > k else None
+
+    def mdd(v):
+        pk, m = v[0], 0.0
+        for x in v:
+            pk = max(pk, x)
+            m = min(m, x / pk - 1)
+        return m * 100
+
+    def ma(k, back=0):
+        e = n - back
+        return sum(c[e - k:e]) / k
+    m = {"r10": ret(10) if n > 10 else (c[-1] / c[0] - 1) * 100, "r20": ret(20), "r60": ret(60), "R10": _uw_r2(c[-10:]), "R20": _uw_r2(c[-20:]),
+         "R60": _uw_r2(c[-60:]) if n >= 60 else None, "mdd10": mdd(c[-10:]), "mdd20": mdd(c[-20:]), "mdd60": mdd(c[-60:]),
+         "fromHi": (c[-1] / max(c[-60:]) - 1) * 100, "tv": sum(x[1] * x[2] for x in b[-10:]) / min(10, n) / 1e8, "days": n, "type": None}
+    if n >= 80:
+        m["above"] = sum(1 for i in range(n - 40, n) if c[i] >= sum(c[i - 19:i + 1]) / 20)
+        if (c[-1] > ma(5) * .97 and ma(5) > ma(20) > ma(60) > ma(60, 20) and m["r60"] >= 30 and m["r20"] >= 5 and m["R60"] >= .6
+                and m["R20"] >= .33 and m["fromHi"] >= -10 and m["mdd60"] >= -35 and m["above"] >= 28 and m["tv"] >= 20):
+            m["type"] = "steady"
+    if not m["type"] and m["r10"] >= 25 and m["R10"] >= .65 and m["fromHi"] >= -7 and m["mdd10"] >= -20 and m["tv"] >= 50:
+        m["type"] = "fast"
+    return {k: round(v, 2) if isinstance(v, float) else v for k, v in m.items()}
+
+
+def _uw_scan():
+    d = cached(("kr_market_rows",), 60, _kr_market_rows)
+    if not d or not d.get("rows"):
+        return
+    pool = [r for r in d["rows"] if r["price"] > KR_MIN_PRICE and (r.get("mcap") or 0) >= 1000
+            and not (not r["code"].endswith("0") and (r["name"] or "").rstrip("B").endswith("우"))]
+    with ThreadPoolExecutor(max_workers=10) as ex:
+        got = list(ex.map(lambda r: _uw_daily(r["code"]), pool))
+    ok = sum(1 for b in got if b)
+    if ok < len(pool) * .8 or not pool:   # 자료를 못 받은 종목이 많으면 앞서 만든 목록을 그대로 둠
+        return
+    ind = kr_ind_map()
+    last = max(b[-1][0] for b in got if b)
+    rows = []
+    for r, b in zip(pool, got):
+        if not b or b[-1][0] != last:   # 거래정지 등으로 오늘 일봉이 없는 종목은 뺌
+            continue
+        m = _uw_metric(b)
+        if m and m["type"]:
+            rows.append({"symbol": r["symbol"], "code": r["code"], "name": r["name"], "market": r["market"], "mcap": r["mcap"], "ind": ind.get(r["code"]), "m": m})
+    keep("upwatch", {"rows": rows, "pool": len(pool), "ok": ok, "day": last, "fetchedAt": int(time.time())})
+
+
+def kr_upwatch(mine=(), force=False):
+    """우상향관리종목 목록. 전 종목 일봉을 훑는 데 시간이 걸려 뒤에서 돌리고, 그동안은 앞서 만든 목록을 줌.
+    장중엔 30분마다, 장이 끝난 뒤엔 그날 종가로 한 번만. mine = 사용자가 직접 넣은 종목(조건과 상관없이 지표만 계산)"""
+    K = _keep.get("upwatch") or {}
+    n = dt.datetime.now(KST)
+    age = time.time() - (K.get("fetchedAt") or 0)
+    m = n.hour * 60 + n.minute
+    day = _latest_day()
+    if n.weekday() < 5 and 540 <= m < 950:
+        stale = age > 1800
+    else:                                  # 마감(15:50) 뒤에 만든 목록이면 다음 장까지 그대로
+        at = dt.datetime.fromtimestamp(K.get("fetchedAt") or 0, KST)
+        stale = K.get("day") != day or (at.strftime("%Y%m%d") == day and at.hour * 60 + at.minute < 950)
+        stale = stale and age > 600
+    if (stale or (force and age > 60)) and not _uw_busy.is_set():
+        _uw_busy.set()
+
+        def run():
+            try:
+                _uw_scan()
+            except Exception as e:  # noqa: BLE001
+                print("upwatch", e)
+            finally:
+                _uw_busy.clear()
+        threading.Thread(target=run, daemon=True).start()
+    mk = {r["code"]: r for r in (cached(("kr_market_rows",), 60, _kr_market_rows) or {}).get("rows") or []}
+    ind = kr_ind_map()
+
+    def live(g):
+        r = mk.get(g["code"])
+        return {**g, **({"price": r["price"], "chgPct": r["chgPct"]} if r else {})}
+
+    def own(c):
+        r = mk.get(c)
+        if not r:
+            return None
+        b = cached(("uwd", c), 600, lambda: _uw_daily(c))
+        return live({"symbol": r["symbol"], "code": c, "name": r["name"], "market": r["market"], "mcap": r["mcap"], "ind": ind.get(c), "m": _uw_metric(b) if b else None})
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        me = [x for x in ex.map(own, mine) if x]
+    ex = _kr_excl()
+    return {**K, "rows": [live(g) for g in K.get("rows") or [] if g["code"] not in ex], "mine": me, "busy": _uw_busy.is_set()}
+
+
+# 기간별 그래프: 1일·1주(10분봉)·1개월~1년(일봉)·3년(주봉)
+PC_PER = {"d1": None, "w1": 0, "m1": 1, "m3": 3, "m6": 6, "y1": 12, "y3": 36}
+
+
+def _pchart_one(code, per):
+    if per == "d1":
+        r = cached(("spark", code), 25 if _nxt_session_now() or _krx_open_now() else 600, lambda: _spark_one(code))
+        if not r:
+            return None
+        return {"base": r.get("base") or r["open"], "pts": [[dt.datetime.fromtimestamp(a, KST).strftime("%Y%m%d%H%M"), v] for a, v in r["pts"]], "full": True}
+    n = dt.datetime.now(KST)
+    today, mo = n.strftime("%Y%m%d"), PC_PER[per]
+    if per == "w1":
+        a = (n - dt.timedelta(days=14)).strftime("%Y%m%d")   # 연휴가 끼어도 5거래일이 되게 넉넉히
+        r = get_json(f"{_UW_CHART}{code}/minute10?startDateTime={a}0900&endDateTime={today}1530", "https://m.stock.naver.com/") or []
+        P = [[x["localDateTime"][:12], x["currentPrice"]] for x in r if x.get("currentPrice") and x["localDateTime"][8:12] <= "1530"]
+        days = sorted({p[0][:8] for p in P})
+        P = [p for p in P if p[0][:8] in days[-5:]]
+        return {"base": P[0][1], "pts": P, "full": len(days) >= 5} if len(P) > 1 else None
+    cut = _months_ago(today, mo)
+    a = (dt.datetime.strptime(cut, "%Y%m%d") - dt.timedelta(days=20)).strftime("%Y%m%d")
+    r = get_json(f"{_UW_CHART}{code}/{'week' if mo > 12 else 'day'}?startDateTime={a}0000&endDateTime={today}2359", "https://m.stock.naver.com/") or []
+    A = [[x["localDate"], x["closePrice"]] for x in r if x.get("closePrice")]
+    P = [p for p in A if p[0] >= cut]
+    if mo > 12 and len(P) < 53:   # 상장한 지 1년이 안 된 종목은 주봉이 몇 개뿐이라 일봉으로
+        r = _pchart_one(code, "y1")
+        return r and {**r, "full": False}
+    return {"base": P[0][1], "pts": P, "full": bool(A) and A[0][0] < cut} if len(P) > 1 else None
+
+
+def kr_pchart(codes, per):
+    live = per == "d1" or _krx_open_now()
+
+    def one(c):
+        try:
+            return cached(("pchart", c, per), (60 if live else 600), lambda: _pchart_one(c, per))
+        except Exception:  # noqa: BLE001
+            return None
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        got = list(ex.map(one, codes))
+    return {"per": per, "rows": dict(zip(codes, got))}
+
+
 SWING_PER = {"m1": 1, "m3": 3, "m6": 6, "y1": 12}
 SWING_DAYS = {"d1": 1, "d2": 2, "d3": 3}   # 최근 N거래일
 
@@ -4541,6 +4713,13 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(kr_long_pick(syms or None))
             if u.path == "/api/kr/swing":  # 조정폭높은순위 (하루 ±8% 이상 움직인 횟수)
                 return self._json(kr_swing())
+            if u.path == "/api/kr/upwatch":  # 우상향관리종목
+                mine = [c for c in qs.get("mine", [""])[0].split(",") if CODE_RE.match(c)][:50]
+                return self._json(kr_upwatch(mine, qs.get("force", [""])[0] == "1"))
+            if u.path == "/api/kr/pchart":  # 기간별 그래프 (1일~3년)
+                per = qs.get("per", ["m3"])[0]
+                codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:40]
+                return self._json(kr_pchart(codes, per if per in PC_PER else "m3"))
             if u.path == "/api/kr/uptrend":  # 장기보유 추천 › 우상향우수종목
                 syms = [x for x in qs.get("syms", [""])[0].split(",") if re.match(r"^[0-9A-Z]{6}\.(KS|KQ)$", x)][:300]
                 return self._json(kr_uptrend(syms or None, qs.get("down", [""])[0] == "1"))
