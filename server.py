@@ -2015,9 +2015,101 @@ def kr_upwatch(mine=(), force=False):
             "dips": [live(g) for g in K.get("dips") or [] if g["code"] not in ex], "mine": me, "busy": _uw_busy.is_set()}
 
 
-# 기간별 그래프: 1일·3일·1주(10분봉)·10일(일봉)·1개월~1년(일봉)·3년(주봉)
+# ───────── 우상향관리종목 급락·반등 알림: 5초마다 시세를 보고, 3분 안에 3% 이상 떨어지면 drop, 하락이 멈추고 되오르면 rise ─────────
+UA_WIN, UA_DROP = 180, 3.0            # 최근 3분 고점보다 3% 이상 하락 = 순간 급락
+UA_QUIET, UA_UP, UA_BACK = 180, .7, .3  # 반등: 3분 동안 새 저점 없음 + 저점보다 0.7% 이상 + 떨어진 폭의 30% 이상 회복
+UA_KEEP, UA_AFTER = 3600, 1800        # 급락 뒤 60분 안에 반등이 없으면 그만 봄 · 반등 뒤 30분 안에 저점이 깨지면 fail
+_ua = {"d": {}, "codes": {}, "events": [], "at": 0, "ses": None, "day": None}
+_ua_lock = threading.Lock()
+
+
+def _ua_step(q, t, p, ses):
+    """한 종목의 새 시세 하나를 넣고 알릴 일이 생기면 돌려줌. q = 그 종목의 기록 {"ses","h":[(시각,가격)],"s":급락 뒤 상태}"""
+    if q.get("ses") != ses or (q.get("h") and t - q["h"][-1][0] > 90):   # 장이 바뀌거나 시세가 끊겼으면 처음부터
+        q.clear()
+        q.update(ses=ses, h=[], s=None, low=0)
+    h, s = q["h"], q["s"]
+    h.append((t, p))
+    while t - h[0][0] > UA_WIN:
+        h.pop(0)
+    if s and t - s["t"] > (UA_AFTER if s["up"] else UA_KEEP):
+        s = q["s"] = None
+    if not s or s["up"]:
+        if s and p < s["lo"]:          # 반등 신호 뒤에 저점이 깨짐
+            q["s"] = None
+            q["h"] = [(t, p)]
+            return {"k": "fail", "from": s["sig"], "lo": s["lo"], "pct": round((p / s["sig"] - 1) * 100, 2), "secs": round(t - s["t"])}
+        ht, hi = max(h, key=lambda x: (x[1], x[0]))
+        q["low"] = q["low"] + 1 if p <= hi * (1 - UA_DROP / 100) else 0
+        if q["low"] < 2:               # 한 번 튄 가격으로 울리지 않게 연속 두 번(약 5초) 확인
+            return None
+        lt, lo = min((x for x in h if x[0] >= ht), key=lambda x: x[1])
+        q["s"], q["low"] = {"t": t, "hi": hi, "lo": lo, "lt": lt, "last": p, "up": False}, 0
+        return {"k": "drop", "from": hi, "pct": round((p / hi - 1) * 100, 2), "secs": round(t - ht)}
+    if p < s["lo"]:
+        s["lo"], s["lt"] = p, t
+        if p <= s["last"] * (1 - UA_DROP / 100):   # 경고한 값에서 또 3% 이상 하락
+            s["last"] = p
+            return {"k": "drop", "more": True, "from": s["hi"], "pct": round((p / s["hi"] - 1) * 100, 2), "secs": round(t - s["t"])}
+        return None
+    if t - s["lt"] >= UA_QUIET and p >= s["lo"] * (1 + UA_UP / 100) and p >= s["lo"] + (s["hi"] - s["lo"]) * UA_BACK and p >= h[-2][1]:
+        r = {"k": "rise", "from": s["lo"], "hi": s["hi"], "lo": s["lo"], "pct": round((p / s["lo"] - 1) * 100, 2), "drop": round((s["lo"] / s["hi"] - 1) * 100, 2), "secs": round(t - s["lt"])}
+        s.update(up=True, t=t, sig=p)
+        return r
+    return None
+
+
+def _ua_tick():
+    n = dt.datetime.now(KST)
+    m, t = n.hour * 60 + n.minute, time.time()
+    if n.weekday() >= 5 or not (480 <= m <= 1200):
+        return
+    K = _keep.get("upwatch") or {}
+    with _ua_lock:
+        _ua["codes"] = {c: a for c, a in _ua["codes"].items() if t - a < 3600}
+        codes = list(dict.fromkeys([g["code"] for g in (K.get("rows") or []) + (K.get("dips") or [])] + list(_ua["codes"])))[:400]
+    if not codes:
+        return
+
+    def get(chunk):
+        try:
+            return get_json("https://polling.finance.naver.com/api/realtime/domestic/stock/" + ",".join(chunk)).get("datas", [])
+        except Exception:  # noqa: BLE001
+            return []
+    datas = [x for i in range(0, len(codes), 200) for x in get(codes[i:i + 200])]
+    t, today = time.time(), n.strftime("%Y%m%d")
+    with _ua_lock:
+        if _ua["day"] != today:
+            _ua.update(day=today, d={}, events=[])
+        ses = None
+        for x in datas:
+            c, px = x.get("itemCode"), _jump_px(x, m)
+            if not c or not px or not px[0]:
+                continue
+            ses = px[2]
+            e = _ua_step(_ua["d"].setdefault(c, {}), t, px[0], ses)
+            if e:
+                _ua["events"].append({"id": f"{int(t)}-{c}-{e['k']}", "code": c, "name": x.get("stockName"), "t": int(t), "price": px[0], "chgPct": round(px[1], 2), "ses": ses, **e})
+        _ua["events"] = _ua["events"][-300:]
+        if datas:
+            _ua["at"], _ua["ses"] = int(t), ses
+
+
+def kr_uw_alert(codes=()):
+    """codes = 화면 목록에 있는 종목(직접 넣은 종목도 감시하도록 등록)"""
+    t = time.time()
+    with _ua_lock:
+        for c in codes:
+            _ua["codes"][c] = t
+        ev = list(_ua["events"])
+        px = {c: q["h"][-1][1] for c in {e["code"] for e in ev} if (q := _ua["d"].get(c)) and q.get("h")}
+        return {"events": ev, "px": px, "at": _ua["at"], "ses": _ua["ses"], "day": _ua["day"], "now": int(t), "drop": UA_DROP, "win": UA_WIN}
+
+
+# 기간별 그래프: 1일·3일·1주(10분봉)·7일·10일(일봉)·1개월~1년(일봉)·3년(주봉)
+PC_DAY = {"d7": 7, "d10": 10}   # 일봉으로 그리는 기간(거래일 수)
 PC_MIN = {"d3": 3, "w1": 5}   # 10분봉으로 그리는 기간(거래일 수)
-PC_PER = {"d1": None, "d3": 0, "w1": 0, "d10": 0, "m1": 1, "m3": 3, "m6": 6, "y1": 12, "y3": 36}
+PC_PER = {"d1": None, "d3": 0, "w1": 0, "d7": 0, "d10": 0, "m1": 1, "m3": 3, "m6": 6, "y1": 12, "y3": 36}
 
 
 def _pchart_one(code, per):
@@ -2028,10 +2120,11 @@ def _pchart_one(code, per):
         return {"base": r.get("base") or r["open"], "pts": [[dt.datetime.fromtimestamp(a, KST).strftime("%Y%m%d%H%M"), v] for a, v in r["pts"]], "full": True}
     n = dt.datetime.now(KST)
     today, mo = n.strftime("%Y%m%d"), PC_PER[per]
-    if per == "d10":   # 네이버 분봉은 최근 6거래일치뿐이라 일봉으로. 시작 = 10거래일 전 종가(목록의 10일 등락률과 같은 기준)
+    if per in PC_DAY:   # 네이버 분봉은 최근 6거래일치뿐이라 일봉으로. 시작 = 7·10거래일 전 종가(목록의 10일 등락률과 같은 기준)
+        k = PC_DAY[per]
         b = cached(("uwd", code), 60 if _krx_open_now() else 300, lambda: _uw_daily(code)) or []
-        P = [[x[0], x[1]] for x in b[-11:]]
-        return {"base": P[0][1], "pts": P, "full": len(b) >= 11} if len(P) > 1 else None
+        P = [[x[0], x[1]] for x in b[-k - 1:]]
+        return {"base": P[0][1], "pts": P, "full": len(b) > k} if len(P) > 1 else None
     if per in PC_MIN:
         k = PC_MIN[per]
         a = (n - dt.timedelta(days=14)).strftime("%Y%m%d")   # 연휴가 끼어도 거래일 수가 채워지게 넉넉히
@@ -2062,6 +2155,53 @@ def kr_pchart(codes, per):
     with ThreadPoolExecutor(max_workers=8) as ex:
         got = list(ex.map(one, codes))
     return {"per": per, "rows": dict(zip(codes, got))}
+
+
+UW_KEEP = .6   # 기간 최고점까지 오른 폭의 60% 이상을 지금도 지키고 있어야 '우상향 기간'
+
+
+def _prev_day_line(code, day):
+    """day 바로 전 거래일 하루 그래프(08:00~20:00 1분봉). 기준 = 그 전 거래일 정규장 마지막 가격"""
+    def load():
+        a = (dt.datetime.strptime(day, "%Y%m%d") - dt.timedelta(days=12)).strftime("%Y%m%d")   # 연휴가 끼어도 이틀은 들어오게
+        ds = [x[0] for x in cached(("uwd", code), 300, lambda: _uw_daily(code)) or [] if a <= x[0] < day][-2:]
+        if not ds:
+            return None
+        r = get_json(f"{_UW_CHART}{code}/minute?startDateTime={ds[0]}0800&endDateTime={ds[-1]}2000", "https://m.stock.naver.com/") or []
+        P = [[x["localDateTime"][:12], x["currentPrice"]] for x in r if x.get("currentPrice")]
+        T = [p for p in P if p[0][:8] == ds[-1]]
+        B = [p for p in P if p[0][:8] == ds[0] and p[0][8:] <= "1530"] if len(ds) > 1 else []
+        if len(T) < 2:
+            return None
+        return {"base": B[-1][1] if B else T[0][1], "pts": T, "full": True, "first": not B}   # first = 상장 첫날이라 전날 종가가 없음
+    try:
+        return cached(("prevline", code, day), 1800, load)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def kr_up_periods(code):
+    """우상향관리종목 › 종목 찾기: 1일~3년 그래프와 기간마다 우상향에 해당하는지(최소 상승률 UP_RULE + 오른 폭 60% 이상 유지)"""
+    with ThreadPoolExecutor(max_workers=10) as ex:
+        got = dict(zip(PC_PER, ex.map(lambda k: kr_pchart([code], k)["rows"].get(code), PC_PER)))
+    per = {}
+    for k, r in got.items():
+        if not r or not r["base"] or len(r["pts"]) < 2:
+            continue
+        b, now, hi = r["base"], r["pts"][-1][1], max(p[1] for p in r["pts"])
+        ret = now / b - 1
+        per[k] = {**r, "ret": round(ret * 100, 2), "ok": bool(r["full"] and ret >= (.045 if k == "d7" else UP_RULE[k][1]) and now - b >= (hi - b) * UW_KEEP)}
+    m = next((x for x in (cached(("kr_market_rows",), 60, _kr_market_rows) or {}).get("rows") or [] if x["code"] == code), None) or {}
+    return {"code": code, "per": per, "price": m.get("price"), "chgPct": m.get("chgPct"), "market": m.get("market"),
+            "today": dt.datetime.now(KST).strftime("%Y%m%d"), "yd": _prev_day_line(code, per["d1"]["pts"][-1][0][:8]) if "d1" in per else None}
+
+
+def kr_day10(code):
+    """우상향관리종목 › 10일주가: 최근 10거래일 + 비교 기준이 되는 그 전 거래일 일봉 (오래된 날부터)"""
+    on = _krx_open_now()
+    b = cached(("uwd", code), 60 if on else 300, lambda: _uw_daily(code)) or []
+    return {"code": code, "full": len(b) >= 11, "open": on, "today": dt.datetime.now(KST).strftime("%Y%m%d"),
+            "days": [{"d": x[0], "close": x[1], "high": x[3], "low": x[4]} for x in b[-11:]]}
 
 
 SWING_PER = {"m1": 1, "m3": 3, "m6": 6, "y1": 12}
@@ -5024,6 +5164,14 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(dip_why(c) if CODE_RE.match(c) else {"error": "국내 종목 코드가 아닙니다"})
             if u.path == "/api/kr/bottom":  # 바닥다지기종목
                 return self._json(kr_bottom(qs.get("force", [""])[0] == "1"))
+            if u.path == "/api/kr/uw-alert":  # 우상향관리종목 급락·반등 알림
+                return self._json(kr_uw_alert([c for c in dict.fromkeys(qs.get("codes", [""])[0].upper().split(",")) if CODE_RE.match(c)][:200]))
+            if u.path == "/api/kr/up-periods":  # 우상향관리종목 › 종목 찾기
+                c = qs.get("code", [""])[0].upper()
+                return self._json(kr_up_periods(c) if CODE_RE.match(c) else {"error": "국내 종목 코드가 아닙니다"})
+            if u.path == "/api/kr/day10":  # 우상향관리종목 › 10일주가 버튼
+                c = qs.get("code", [""])[0].upper()
+                return self._json(kr_day10(c) if CODE_RE.match(c) else {"error": "국내 종목 코드가 아닙니다"})
             if u.path == "/api/kr/pchart":  # 기간별 그래프 (1일~3년)
                 per = qs.get("per", ["m3"])[0]
                 codes = [c for c in qs.get("codes", [""])[0].split(",") if CODE_RE.match(c)][:40]
@@ -5270,6 +5418,15 @@ def main():
                 pass
             time.sleep(5)
     threading.Thread(target=jump_loop, daemon=True).start()
+
+    def ua_loop():  # 우상향관리종목 급락·반등 감시: 08:00~20:00 5초마다
+        while True:
+            try:
+                _ua_tick()
+            except Exception as e:  # noqa: BLE001
+                print("uw-alert", e)
+            time.sleep(5)
+    threading.Thread(target=ua_loop, daemon=True).start()
 
     def buy_report_loop():  # 매일 06:30 매수추천점수순위 한글 보고서 (그 시각에 꺼져 있었으면 켜진 뒤 바로)
         fail = 0
