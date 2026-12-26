@@ -2107,9 +2107,9 @@ def kr_uw_alert(codes=()):
 
 
 # 기간별 그래프: 1일·3일·1주(10분봉)·7일·10일(일봉)·1개월~1년(일봉)·3년(주봉)
-PC_DAY = {"d7": 7, "d10": 10}   # 일봉으로 그리는 기간(거래일 수)
+PC_DAY = {"d10": 10}   # 일봉으로 그리는 기간(거래일 수)
 PC_MIN = {"d3": 3, "w1": 5}   # 10분봉으로 그리는 기간(거래일 수)
-PC_PER = {"d1": None, "d3": 0, "w1": 0, "d7": 0, "d10": 0, "m1": 1, "m3": 3, "m6": 6, "y1": 12, "y3": 36}
+PC_PER = {"d1": None, "d3": 0, "w1": 0, "d10": 0, "m1": 1, "m3": 3, "m6": 6, "y1": 12, "y3": 36}
 
 
 def _pchart_one(code, per):
@@ -2120,7 +2120,7 @@ def _pchart_one(code, per):
         return {"base": r.get("base") or r["open"], "pts": [[dt.datetime.fromtimestamp(a, KST).strftime("%Y%m%d%H%M"), v] for a, v in r["pts"]], "full": True}
     n = dt.datetime.now(KST)
     today, mo = n.strftime("%Y%m%d"), PC_PER[per]
-    if per in PC_DAY:   # 네이버 분봉은 최근 6거래일치뿐이라 일봉으로. 시작 = 7·10거래일 전 종가(목록의 10일 등락률과 같은 기준)
+    if per in PC_DAY:   # 네이버 분봉은 최근 6거래일치뿐이라 일봉으로. 시작 = 10거래일 전 종가(목록의 10일 등락률과 같은 기준)
         k = PC_DAY[per]
         b = cached(("uwd", code), 60 if _krx_open_now() else 300, lambda: _uw_daily(code)) or []
         P = [[x[0], x[1]] for x in b[-k - 1:]]
@@ -2190,7 +2190,7 @@ def kr_up_periods(code):
             continue
         b, now, hi = r["base"], r["pts"][-1][1], max(p[1] for p in r["pts"])
         ret = now / b - 1
-        per[k] = {**r, "ret": round(ret * 100, 2), "ok": bool(r["full"] and ret >= (.045 if k == "d7" else UP_RULE[k][1]) and now - b >= (hi - b) * UW_KEEP)}
+        per[k] = {**r, "ret": round(ret * 100, 2), "ok": bool(r["full"] and ret >= UP_RULE[k][1] and now - b >= (hi - b) * UW_KEEP)}
     m = next((x for x in (cached(("kr_market_rows",), 60, _kr_market_rows) or {}).get("rows") or [] if x["code"] == code), None) or {}
     return {"code": code, "per": per, "price": m.get("price"), "chgPct": m.get("chgPct"), "market": m.get("market"),
             "today": dt.datetime.now(KST).strftime("%Y%m%d"), "yd": _prev_day_line(code, per["d1"]["pts"][-1][0][:8]) if "d1" in per else None}
